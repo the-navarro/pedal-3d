@@ -1,3 +1,4 @@
+import { Extras, grade } from './extras.js';
 import * as THREE from 'three';
 import { World, LN, SCN } from './world.js';
 import { Traffic } from './traffic.js';
@@ -91,7 +92,7 @@ function sigHud() {
 function hud() {
   $('hud-clock').textContent = mm(elapsed / 60) + ':' + mm(elapsed % 60);
   $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' km';
-  $('b-speed').textContent = Math.round(speed) + ' km/h'; routeUI(); sigHud(); 
+  $('b-speed').textContent = Math.round(speed) + ' km/h' + (Math.abs(grade(S)) > .02 ? (grade(S) > 0 ? ' ▲' : ' ▼') + Math.round(Math.abs(grade(S)) * 100) + '%' : ''); routeUI(); sigHud(); 
 }
 const banner = (txt) => { const b = $('banner'); b.textContent = txt; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 2800); };
 
@@ -137,12 +138,12 @@ function frame(now) {
     world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
   }
   if (speed > Game.maxKmh()) { speed = Game.maxKmh(); }
-  if (playing && !Game.panelOpen) { vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
+  if (playing && !Game.panelOpen) { vNow = Math.max(0, vNow - grade(S) * 4 * dt * (vNow > .5 ? 1 : 0)); vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
   traffic.update(S, T, dt, vNow, prevS);
   if (dt > 0) rules(prevS);
   world.updateSignals(T);
-  Game.update(dt, S, vNow); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
-  placeCamera(T);
+  Game.update(dt, S, vNow); Extras.update(dt, S, vNow, camera); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
+  placeCamera(T); camera.rotateX(grade(S) * .9);
   world.update(S, T, camera.position, 1);
   renderer.render(scene, camera);
   if (mirror) { // retrovisor: câmera olhando para trás (quem vem atrás de você)
@@ -159,6 +160,7 @@ function frame(now) {
 }
 frame.n = 0;
 
+Extras.init({ scene, world, banner: t => banner(t), night: () => night, sceneId: () => scene_id });
 // primeiro quadro: constrói tudo que está ao redor antes de mostrar
 mirrorUI(); applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
 world.update(S, 0, new THREE.Vector3(0, 0, -S), 99);

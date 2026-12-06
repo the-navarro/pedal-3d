@@ -1,3 +1,5 @@
+import { achList, achTotal } from './extras.js';
+import { G } from './state.js';
 /* Telas de saúde (DEMO com dados de exemplo; depois ligam na planilha via API) */
 const DEMO = {
   metas: { min: 45, km: 15, kcal: 224 },
@@ -19,6 +21,6 @@ export function saudeHtml() {
     '<h4>Semana (minutos)</h4><div class="hbars">' + bars + '</div>' +
     '<h4>💉 Mounjaro</h4><div class="mini"><b>Dose atual ' + d.mounjaro.dose + '</b><br><small>Próxima aplicação: ' + d.mounjaro.prox + '</small>' + d.mounjaro.hist.map(x => '<div class="li"><span>' + x[0] + '</span><span>' + x[1] + '</span><span>' + x[2] + '</span></div>').join('') + '<button class="btn" disabled>+ Registrar dose</button></div>' +
     '<h4>⚖️ Peso e IMC</h4><div class="mini"><b>' + atual.toFixed(1) + ' kg · IMC ' + imc + '</b> <small>(' + (imc < 25 ? 'normal' : imc < 30 ? 'sobrepeso' : 'obesidade') + ') · ' + (atual - ps[0]).toFixed(1) + ' kg no período</small><svg viewBox="0 0 280 54" class="line"><polyline points="' + pts + '" fill="none" stroke="#7ac0f0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><button class="btn" disabled>+ Registrar peso</button></div>' +
-    '<h4>🏆 Conquistas</h4><div class="chips2">' + d.titulos.map(t => '<span>🏅 ' + t + '</span>').join('') + '</div>' +
+    '<h4>🏆 Conquistas</h4><div class="chips2">' + (achList().map(t => '<span>' + t + '</span>').join('') || '<span>Ainda nenhuma — pedale!</span>') + '</div><small>' + achList().length + ' de ' + achTotal() + '</div>' +
     '<p class="hint">Dados de exemplo. Quando o Apps Script virar API, esta tela mostra os seus dados reais.</p></div>';
 }
