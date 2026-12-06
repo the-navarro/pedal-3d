@@ -23,7 +23,7 @@ export class Traffic {
     };
     mkLane(LN.carSame, 1, 8.5, 9, 'car'); mkLane(LN.carOpp, -1, 9.6, 8, 'car'); mkLane(LN.contra, -1, 4.6, 3, 'bike');
     // pedestres nas calçadas
-    [{ x: 4.9, dir: 1, v: 1.3 }, { x: 5.8, dir: -1, v: 1.1 }, { x: -6.5, dir: 1, v: 1.4 }, { x: -7.6, dir: -1, v: 1.2 }].forEach((ln, li) => {
+    [{ x: 4.5, dir: 1, v: 1.3 }, { x: 5.2, dir: -1, v: 1.1 }, { x: -6.5, dir: 1, v: 1.4 }, { x: -7.6, dir: -1, v: 1.2 }].forEach((ln, li) => {
       for (let k = 0; k < 3; k++) { const g = makePed(li * 10 + k); scene.add(g); this.peds.push({ g, ln, b: k * (200 / 3) + rnd(li * 9 + k) * 30, ph: rnd(k + li) * 6 }); }
     });
     // pedestres que atravessam nas faixas (2 cruzamentos x 2 faixas x 3)

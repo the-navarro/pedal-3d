@@ -10,3 +10,11 @@ export function streetAt(m) {
   return { cur: s[i][1], next: s[i + 1] ? s[i + 1][1] : null, dNext: s[i + 1] ? s[i + 1][0] - m : 0 };
 }
 export const isAvenue = n => /^(avenida|av\.|marginal|rodovia|estrada|via |radial|expressa)/i.test(n || '');
+
+/** Estações de metrô/trem ao longo da rota (m = posição aproximada na rota) */
+export const STATIONS = [
+  { name: 'Estação São Mateus', line: 'Linha 15-Prata', m: 3300 }, { name: 'Estação Sapopemba', line: 'Linha 15-Prata', m: 8200 },
+  { name: 'Estação Carrão', line: 'Linha 3-Vermelha', m: 15400 }, { name: 'Estação Tatuapé', line: 'Linha 3-Vermelha', m: 17300 },
+  { name: 'Estação Belém', line: 'Linha 3-Vermelha', m: 19800 }, { name: 'Estação Brás', line: 'Linha 3-Vermelha', m: 22900 },
+  { name: 'Estação Luz', line: 'Linha 1-Azul', m: 25700 }
+];

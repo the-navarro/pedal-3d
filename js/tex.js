@@ -29,11 +29,11 @@ export function windowTex(aniso) {
   return { map: mk(c, { repeat: true, aniso }), emi: mk(e, { repeat: true, aniso }) };
 }
 
-export const SIGNS = ['ESCOLA', 'HOSPITAL', 'MERCADO', 'FARMÁCIA', 'PADARIA', 'LOJA', 'CAFÉ', 'LANCHES', 'SHOPPING'];
-const SIGN_COL = ['#ffb347', '#ffffff', '#e0555d', '#2fa56b', '#f0a050', '#7a6ad8', '#8b5a3c', '#ec7fbf', '#d9468f'];
-const SIGN_TXT = ['#fff', '#d33', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff'];
+export const SIGNS = ['ESCOLA', 'HOSPITAL', 'MERCADO', 'FARMÁCIA', 'PADARIA', 'LOJA', 'CAFÉ', 'LANCHES', 'SHOPPING', 'MASP', 'BIKE SHOP', 'SUCOS', 'METRÔ'];
+const SIGN_COL = ['#ffb347', '#ffffff', '#e0555d', '#2fa56b', '#f0a050', '#7a6ad8', '#8b5a3c', '#ec7fbf', '#d9468f', '#d8352f', '#2f8fd8', '#f08a2f', '#1d4fa3'];
+const SIGN_TXT = ['#fff', '#d33', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff'];
 export function signAtlas(aniso) {
-  const c = cv(1024, 384), x = c.getContext('2d');
+  const c = cv(1024, 512), x = c.getContext('2d');
   SIGNS.forEach((t, k) => {
     const cx = (k % 4) * 256, cy = Math.floor(k / 4) * 128;
     x.fillStyle = SIGN_COL[k]; x.fillRect(cx, cy, 256, 128);
@@ -46,7 +46,7 @@ export function signAtlas(aniso) {
 /** retorna uv [u0,v0,u1,v1] da etiqueta k */
 export function signUV(k) {
   const col = k % 4, row = Math.floor(k / 4);
-  return [col / 4 + 0.004, 1 - (row + 1) / 3 + 0.006, (col + 1) / 4 - 0.004, 1 - row / 3 - 0.006];
+  return [col / 4 + 0.004, 1 - (row + 1) / 4 + 0.006, (col + 1) / 4 - 0.004, 1 - row / 4 - 0.006];
 }
 
 /** Rua em corte transversal (x de -12 a 12) repetida a cada 8 m. */

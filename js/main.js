@@ -7,6 +7,7 @@ import { G, add as addMoney, fine, brl, onChange } from './state.js';
 import { sig, STOP } from './lights.js';
 import { crossC } from './world.js';
 import { Garage } from './garage.js';
+import { Game, palFromEquip } from './game.js';
 import { FEMALE } from './actors.js';
 import { ROUTE, zoneAt, streetAt } from './route.js';
 
@@ -16,7 +17,7 @@ const savePrefs = o => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(Ob
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const P = loadPrefs();
 
-const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'urban', 'night'];
+const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'ibira', 'masp', 'se', 'teatro', 'ponte', 'urban', 'night'];
 let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
 let view = Q.get('view') || P.view || 'first', night = Q.has('night') ? Q.get('night') === '1' : !!P.nightAll;
 let mirror = Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
@@ -31,12 +32,26 @@ const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotrop
 const traffic = new Traffic(scene);
 const garage = new Garage(scene, world, traffic, t => banner(t));
 let phase = 'ride';
-function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); garage.start(FEMALE, {}); $('b-play').textContent = '⏳'; }
+function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); const e = palFromEquip(); garage.start(e.pal, e.extras); $('b-play').textContent = '⏳'; }
+function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; }
+const marksSeen = new Set(); let markT = 0;
+function metroTrip(dest, km) {
+  const f = $('fade'); f.querySelector('span').innerHTML = '🚇 ' + dest.line + '<br>Viajando até ' + dest.name + '…'; f.classList.add('on');
+  setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 2600);
+}
+Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen });
+function announceMarks() {
+  for (const m of world.marksList()) {
+    const k1 = m.name + m.s + 'a', k2 = m.name + m.s + 'b';
+    if (!marksSeen.has(k1) && S > m.s - 120 && S < m.s) { marksSeen.add(k1); banner('📍 Chegando: ' + m.name); }
+    if (!marksSeen.has(k2) && Math.abs(S - m.s) < 15) { marksSeen.add(k2); banner('🎉 ' + m.name + '!'); }
+  }
+}
 
 function applyScene(id, announce = true) {
   scene_id = id; const sc = SCN[id]; if (sc.forceNight) night = true; else if (id !== 'night' && P.nightAll === undefined && !Q.has('night')) night = false;
   world.setScene(id, night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙';
-  const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town', cross: world.cross });
+  const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town' || k === 'park', cross: world.cross }); if (sc.tour) { S = 0; marksSeen.clear(); }
   savePrefs({ scene: id }); document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
   lastZone = null; mall = S >= ROUTE.viaM; arrived = S >= ROUTE.total;
   if (sc.route && S < 20) startGarage(); else if (phase === 'garage') { phase = 'ride'; traffic.meLock = false; world.setDoor(0); }
@@ -76,12 +91,12 @@ function sigHud() {
 function hud() {
   $('hud-clock').textContent = mm(elapsed / 60) + ':' + mm(elapsed % 60);
   $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' km';
-  $('b-speed').textContent = Math.round(speed) + ' km/h'; routeUI(); sigHud(); $('hud-money').textContent = brl(G.money);
+  $('b-speed').textContent = Math.round(speed) + ' km/h'; routeUI(); sigHud(); 
 }
 const banner = (txt) => { const b = $('banner'); b.textContent = txt; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 2800); };
 
 $('b-slow').onclick = () => { speed = clamp(speed - 2, 0, 45); hud(); };
-$('b-fast').onclick = () => { speed = clamp(speed + 2, 4, 45); hud(); };
+$('b-fast').onclick = () => { speed = clamp(speed + 2, 0, Game.maxKmh()); hud(); };
 $('b-view').onclick = () => { view = view === 'first' ? 'side' : 'first'; savePrefs({ view }); resize(); banner(view === 'first' ? '1ª pessoa 👁' : 'Vista lateral 🚲'); };
 $('b-night').onclick = () => { night = !night; savePrefs({ nightAll: night }); applyNight(); };
 $('b-next').onclick = () => { applyScene(TOUR[(TOUR.indexOf(scene_id) + 1) % TOUR.length]); settle(); };
@@ -115,16 +130,18 @@ function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   const prevS = S;
   if (phase === 'garage') {
-    T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T);
+    T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T); Game.update(0, S, 0);
     if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; }
     else $('b-play').textContent = garage.ready ? '▶ Sair' : '⏳';
     if (phase === 'garage') garage.cam(camera); else placeCamera(T);
     world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
   }
-  if (playing) { vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
+  if (speed > Game.maxKmh()) { speed = Game.maxKmh(); }
+  if (playing && !Game.panelOpen) { vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
   traffic.update(S, T, dt, vNow, prevS);
   if (dt > 0) rules(prevS);
   world.updateSignals(T);
+  Game.update(dt, S, vNow); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
   placeCamera(T);
   world.update(S, T, camera.position, 1);
   renderer.render(scene, camera);
@@ -147,4 +164,4 @@ mirrorUI(); applyScene(scene_id, false); $('b-play').textContent = playing ? '�
 world.update(S, 0, new THREE.Vector3(0, 0, -S), 99);
 traffic.update(S, 0, 0, 0); traffic.leader.state = 'gone'; traffic.leader.timer = 0;
 hud(); requestAnimationFrame(t => { last = t; frame(t); $('load').classList.add('off'); banner(SCN[scene_id].emoji + ' ' + SCN[scene_id].name); });
-window.__pedal = { applyScene, settle, get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };
+window.__pedal = { Game, applyScene, settle, setV: v => { vNow = v; speed = v * 3.6; }, get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };

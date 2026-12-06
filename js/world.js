@@ -4,7 +4,7 @@ import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, W
 import { buildCar, CAR_COLORS } from './actors.js';
 import { natureBlock } from './nature.js';
 import { sig, STOP } from './lights.js';
-import { ROUTE, styleAt } from './route.js';
+import { ROUTE, styleAt, STATIONS } from './route.js';
 const IV = { house: [0, .34], apt: [.34, .56], shop: [.56, .76], school: [.76, .81], hospital: [.81, .85], market: [.85, .91], church: [.91, .94] };
 const MIX = { casas: [['house', .62], ['shop', .2], ['apt', .08], ['school', .03], ['market', .04], ['church', .03]], comercio: [['shop', .5], ['apt', .18], ['market', .1], ['house', .1], ['school', .04], ['church', .03], ['hospital', .05]], predios: [['apt', .6], ['shop', .2], ['house', .08], ['hospital', .05], ['school', .04], ['church', .03]] };
 const remap = (st, r) => { const t = MIX[st]; if (!t) return r; let a = 0; for (const [ty, w] of t) { if (r < a + w) return (IV[ty][0] + IV[ty][1]) / 2; a += w; } return .3; };
@@ -28,6 +28,11 @@ export const SCN = {
   mountain: { name: 'Montanhas', emoji: '🏔️', kind: 'mountain', side: '#d3ccdb', day: { top: '#7fc4ff', bot: '#eaf6ff', ground: '#9bc59a' }, cars: .3, fogF: 360 },
   sunset:   { name: 'Pôr do sol', emoji: '🌅', kind: 'desert', side: '#e0b497', day: { top: '#4b2a7a', bot: '#ff9a6b', ground: '#d9895f', disc: '#ffd27a', discY: 32, hemiS: '#ffd2b4', hemiG: '#8a5a7a', hemiI: 2.2, sun: '#ff9a5a', sunI: 1.5 }, cars: .3, fogF: 220 },
   route:    { name: 'Rota São Paulo', emoji: '🗺️', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190, route: true },
+  ibira:    { name: 'Parque Ibirapuera', emoji: '🌳', kind: 'park', side: '#e2d8c8', day: { top: '#8fd4ff', bot: '#f4f1ff', ground: '#86c97f' }, cars: .12, fogF: 210, tour: true },
+  masp:     { name: 'MASP – Av. Paulista', emoji: '🎨', kind: 'city', style: 'predios', special: { block: 2, len: 64, type: 'masp' }, side: '#d9d3df', day: {}, cars: 1, fogF: 190, tour: true },
+  se:       { name: 'Catedral da Sé', emoji: '⛪', kind: 'city', style: 'comercio', special: { block: 2, len: 48, type: 'se' }, side: '#d9d3df', day: {}, cars: 1, fogF: 190, tour: true },
+  teatro:   { name: 'Theatro Municipal', emoji: '🎭', kind: 'city', style: 'comercio', special: { block: 2, len: 40, type: 'teatro' }, side: '#d9d3df', day: {}, cars: 1, fogF: 190, tour: true },
+  ponte:    { name: 'Ponte Estaiada', emoji: '🌉', kind: 'bridge', side: '#d9d3df', day: { top: '#7fc8ff', bot: '#f6efff', ground: '#5aa3c8' }, cars: .9, fogF: 240, tour: true },
   urban:    { name: 'Cidade', emoji: '🏙️', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190 },
   night:    { name: 'Noite', emoji: '🌃', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190, forceNight: true }
 };
@@ -84,7 +89,7 @@ export class World {
     this.scn = SCN[id]; this.road.material.map = this.roadFor(this.scn); this.road.material.needsUpdate = true;
     this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear(); this.doorMesh = null;
     const k = this.scn.kind; this.sea.visible = this.foam.visible = k === 'beach';
-    this.cross = k === 'city' || k === 'town'; this.skyMat.visible = k === 'city';
+    this.cross = k === 'city' || k === 'town'; this.skyMat.visible = k === 'city' || k === 'bridge';
     this.night = null; this.setNight(night); // reaplica o ambiente
   }
   range(i) { return this.cross ? [crossC(i - 1) + GAP, crossC(i) - GAP] : [i * 120, i * 120 + 120]; }
@@ -140,18 +145,26 @@ export class World {
 
   buildBlock(i) {
     const [a, b] = this.range(i), kind = this.scn.kind;
-    const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true), lamps: new MB(), defs: [] };
+    const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true), lamps: new MB(), defs: [], stops: [], marks: [] };
     if (this.cross) {
       [1, -1].forEach(sg => { const c = this.ctx(B, sg, i); this.lots(c, a, b); if (kind === 'city') this.back(c, a, b); this.furniture(c, a, b); });
       this.crossing(B, crossC(i), i);
     } else natureBlock(B, kind, i, a, b);
+    if (this.scn.route) STATIONS.forEach(st => { const m = Math.min(Math.max(st.m, a + 8), b - 8); if (st.m >= a && st.m < b) this.metro(B, m, st, i); });
     const g = new THREE.Group();
     const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; g.add(m); if (name) g[name] = m; return m; };
     add(B.tex, this.mTex); add(B.flat, this.mFlat); add(B.decal, this.mDecal); add(B.glow, this.mGlow); add(B.sign, this.mSign); add(B.pool, this.mPool, 'pools');
     if (B.door) { const dm = new THREE.Mesh(B.door.geom.build(), this.mFlat); dm.position.y = 2.35; dm.userData.zc = B.door.z; g.add(dm); this.doorMesh = dm; this.setDoor(this.doorOpen || 0); }
     if (!B.lamps.empty) { const m = add(B.lamps, this.mLamp); g.sig = { mesh: m, defs: B.defs, i, key: '' }; }
     if (g.pools) g.pools.visible = this.night; g.pools && (g.pools.renderOrder = 2);
-    this.scene.add(g); return g;
+    g.stops = B.stops; g.marks = B.marks; this.scene.add(g); return g;
+  }
+  /** parada mais próxima (comércio, barraca, metrô) */
+  stopNear(S, r = 7) { let best = null; this.blocks.forEach(g => (g.stops || []).forEach(p => { const d = Math.abs(p.s - S); if (d <= r && (!best || d < best.d)) best = Object.assign({ d }, p); })); return best; }
+  marksList() { const r = []; this.blocks.forEach(g => (g.marks || []).forEach(m => r.push(m))); return r; }
+  metro(B, s, st, bi) {
+    const c = this.ctx(B, 1, bi), F = B.flat; c.bx(F, -1.7, -.3, s - 1.7, s + 1.7, 0, 3.0, '#2b4a8a'); c.bx(F, -1.9, -.2, s - 1.9, s + 1.9, 3.0, 3.25, '#1d4fa3'); c.bx(F, -1.74, -1.7, s - .9, s + .9, 0, 2.2, '#15233f');
+    c.sign(s - 1.4, s + 1.4, -1.76, 2.3, 2.95, 12); B.stops.push({ s, cat: 'metro', name: st.name, st });
   }
 
   ctx(B, sgn, bi) {
@@ -167,14 +180,15 @@ export class World {
   }
 
   lots(c, a, b) {
-    if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
+    const sp = this.scn.special;
+    if (sp && c.sgn > 0 && c.bi === sp.block) { this[sp.type](c, a, a + sp.len); c.B.marks.push({ s: a + sp.len / 2, name: this.scn.name }); this.lotsSeg(c, a + sp.len, b); } else if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
   }
   lotsSeg(c, a, b) {
     const { sgn, bi } = c, seedB = bi * 101 + (sgn > 0 ? 1 : 2);
     const plan = []; let s = a, k = 0;
     while (s < b - 1) {
       let r = rnd2(seedB, k++); let type, len; const town = this.scn.kind === 'town';
-      const st = this.scn.route ? styleAt((a + b) / 2) : null; if (st) r = remap(st, r);
+      const st = this.scn.route ? styleAt((a + b) / 2) : this.scn.style; if (st) r = remap(st, r);
       if (town) r = r < .6 ? r * .56 : r < .84 ? .56 + (r - .6) * .8 : ((r - .84) / .16 < .3 ? .78 : (r - .84) / .16 < .7 ? .88 : .92);
       if (this.scn.route && sgn > 0 && s <= ROUTE.viaM && s + 44 >= ROUTE.viaM && !plan.some(p => p.type === 'mall')) { type = 'mall'; len = 44; }
       else if (r < .34) { type = 'house'; len = 13 + rnd2(seedB, k * 3) * 6; }
@@ -221,7 +235,8 @@ export class World {
     const wc = WALLS[Math.floor(rnd(seed + 2) * WALLS.length)], aw = AWN[Math.floor(rnd(seed + 3) * AWN.length)];
     c.bx(B.tex, d0, d1, a, bb, 0, h, wc, { uv: c.uv(seed), top: '#bdb6c8' });
     c.bx(B.flat, d0 - .08, d0, a + .5, bb - .5, .25, 2.5, '#5a7aa0'); c.bx(B.flat, -.9, d0, a + .2, bb - .2, 2.7, 3.0, aw);
-    c.sign(a + 1, bb - 1, d0 - .05, 3.3, Math.min(4.7, 3.3 + (bb - a - 2) * .26), 3 + Math.floor(rnd(seed + 4) * 5));
+    const SK = [3, 4, 5, 6, 7, 10, 11], sk = SK[Math.floor(rnd(seed + 4) * SK.length)], CAT = { 3: 'farmacia', 4: 'lanche', 5: 'roupas', 6: 'lanche', 7: 'lanche', 10: 'bike', 11: 'suco' }, NM = { 3: 'Farmácia', 4: 'Padaria', 5: 'Loja de roupas', 6: 'Café', 7: 'Lanchonete', 10: 'Bike Shop', 11: 'Casa de sucos' };
+    c.sign(a + 1, bb - 1, d0 - .05, 3.3, Math.min(4.7, 3.3 + (bb - a - 2) * .26), sk); if (c.sgn > 0) B.stops.push({ s: sm, cat: CAT[sk], name: NM[sk] });
     if (rnd(seed + 6) > .6) c.bx(B.flat, d0 + 3, d0 + 5, sm - 1.5, sm + 1.5, h, h + 1.6, '#cfc8da');
   }
   school(c, s0, s1, seed) {
@@ -244,7 +259,7 @@ export class World {
     const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 13, d1 = d0 + 12.8;
     c.bx(B.decal, .2, 12.5, s0 + .3, s1 - .3, .013, .013, '#6c6877', { sides: false });
     c.bx(B.tex, d0, d1, snap2(a, bb).a, snap2(a, bb).b, 0, 6.4, '#fff3d6', { uv: c.uv(seed), top: '#bdb6c8' });
-    c.bx(B.flat, d0 - .08, d0, a + 1, bb - 1, .3, 2.8, '#5a7aa0'); c.sign(sm - 5, sm + 5, d0 - .05, 3.4, 5.9, 2);
+    c.bx(B.flat, d0 - .08, d0, a + 1, bb - 1, .3, 2.8, '#5a7aa0'); c.sign(sm - 5, sm + 5, d0 - .05, 3.4, 5.9, 2); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'mercado', name: 'Mercado' });
     const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
     for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2, cx = c.X(2.6); B.flat.at(cx, 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
@@ -271,10 +286,32 @@ export class World {
     const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 14, d1 = d0 + 12.8;
     c.bx(B.decal, .2, 13.5, s0 + .3, s1 - .3, .013, .013, '#6c6877', { sides: false });
     const w = snap2(a, bb); c.bx(B.tex, d0, d1, w.a, w.b, 0, 12.8, '#ffe3ef', { uv: c.uv(seed), top: '#bdb6c8' });
-    c.bx(B.flat, d0 - .08, d0, a + 2, bb - 2, .3, 3.2, '#5a7aa0'); c.sign(sm - 8, sm + 8, d0 - .05, 7, 11, 8);
+    c.bx(B.flat, d0 - .08, d0, a + 2, bb - 2, .3, 3.2, '#5a7aa0'); c.sign(sm - 8, sm + 8, d0 - .05, 7, 11, 8); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'shopping', name: 'Shopping' });
     const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
     for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2; B.flat.at(c.X(2.6), 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
+  }
+  masp(c, s0, s1) {
+    const B = c.B, F = B.flat, RED = '#d8352f', sm = (s0 + s1) / 2;
+    c.bx(B.decal, .3, 40, s0, s1, .013, .013, '#e3dde8', { sides: false });
+    [s0 + 6, s1 - 6].forEach(sp => { [10, 31].forEach(d => c.bx(F, d, d + 1.6, sp - .9, sp + .9, 0, 12.5, RED)); c.bx(F, 9.4, 33, sp - 1, sp + 1, 12.5, 14.3, RED); });
+    c.bx(B.tex, 11.5, 29.5, s0 + 8, s1 - 8, 4, 12.5, '#d6e6ee', { uv: c.uv(9001), top: '#cfc8da' }); c.bx(F, 11.2, 29.8, s0 + 8, s1 - 8, 12.5, 12.7, '#9b94a8');
+    c.bx(F, 11.2, 29.8, s0 + 8, s1 - 8, 3.75, 4, '#9b94a8'); c.sign(sm - 7, sm + 7, 9.35, 12.45, 14.2, 9);
+  }
+  se(c, s0, s1) {
+    const B = c.B, F = B.flat, G = '#d8d4cc', sm = (s0 + s1) / 2, cu = '#7fb59a';
+    c.bx(B.decal, .3, 10, s0, s1, .013, .013, '#d9d3df', { sides: false }); c.bx(F, 1, 8, s0 + 6, s1 - 6, 0, .6, '#cfc8c0');
+    c.bx(B.tex, 8, 40, s0 + 8, s1 - 8, 0, 22.4, G, { uv: c.uv(9002), top: '#8c97a3' });
+    [s0 + 3, s1 - 9].forEach((a, k) => { c.bx(B.tex, 8, 15, a + 3, a + 9.4, 0, 41.6, G, { uv: c.uv(9003 + k), top: G }); const x0 = c.X(8), x1 = c.X(15); F.pyramid(Math.min(x0, x1), Math.max(x0, x1), -(a + 9.4), -(a + 3), 41.6, 12, '#8c97a3'); });
+    const xm = c.X(26); F.ball(xm, 22.4, -sm, 9, cu, 7.5, 9, 1); c.bx(F, 7.95, 8, sm - 3, sm + 3, 0, 5, '#4a4553');
+  }
+  teatro(c, s0, s1) {
+    const B = c.B, F = B.flat, W = '#efe3cf', sm = (s0 + s1) / 2;
+    c.bx(B.decal, .3, 10, s0, s1, .013, .013, '#d9d3df', { sides: false });
+    c.bx(B.tex, 8, 30, s0 + 3, s1 - 3, 0, 19.2, W, { uv: c.uv(9010), top: '#b9a58a' });
+    for (let k = 0; k < 6; k++) F.tube([c.X(6.5), 0, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], [c.X(6.5), 8.5, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], .45, '#f6efe2', .45, 8);
+    c.bx(F, 6, 8, s0 + 4.5, s1 - 4.5, 8.5, 9.2, '#f6efe2'); const xm = c.X(19); F.ball(xm, 19.2, -sm, 7, '#7fb59a', 5.5, 7, 1); F.ball(xm, 24.5, -sm, 1.3, '#d9a85b', 1.6, 1.3, 1);
+    [s0 + 6, s1 - 6].forEach(a => F.ball(c.X(10), 19.2, -a, 2.2, '#7fb59a', 2, 2.2, 1));
   }
   church(c, s0, s1, seed) {
     const B = c.B, sm = (s0 + s1) / 2, w = snap(s1 - s0 - 3.5), a = sm - w / 2, bb = sm + w / 2, d0 = 7.5, d1 = d0 + snap(13);
@@ -306,6 +343,12 @@ export class World {
       B.glow.box(bulb - .3, 6.4, -s - .15, bulb + .3, 6.55, -s + .15, '#ffffff');
       const r = 3.2; B.pool.quad([bulb - r, .03, -s + r], [bulb + r, .03, -s + r], [bulb + r, .03, -s - r], [bulb - r, .03, -s - r], '#fff', [[0, 0], [1, 0], [1, 1], [0, 1]]);
     });
+    if (sg > 0) for (let s = a + 22 + rnd2(c.bi, 17) * 20, k = 0; s < b - 14; s += 55 + rnd2(c.bi, 18 + k++) * 40) {
+      if (lamps.some(l => Math.abs(l - s) < 5)) continue; const cat = rnd2(c.bi, 30 + k) > .5 ? 'suco' : 'lanche', aw = AWN[Math.floor(rnd2(c.bi, 40 + k) * AWN.length)];
+      c.bx(B.flat, -1.4, -.2, s - 1.2, s + 1.2, 0, 1.1, '#f1ece4'); c.bx(B.flat, -1.4, -.2, s - 1.2, s + 1.2, 1.1, 1.18, '#bda98c'); c.bx(B.flat, -1.5, -.15, s - 1.35, s + 1.35, 2.35, 2.55, aw);
+      B.flat.tube([c.X(-1.35), 0, -(s - 1.15)], [c.X(-1.35), 2.35, -(s - 1.15)], .04, '#8f8a98', .04, 5); B.flat.tube([c.X(-1.35), 0, -(s + 1.15)], [c.X(-1.35), 2.35, -(s + 1.15)], .04, '#8f8a98', .04, 5);
+      c.sign(s - .9, s + .9, -1.42, 1.3, 2.0, cat === 'suco' ? 11 : 7); B.stops.push({ s, cat, name: cat === 'suco' ? 'Barraca de sucos' : 'Barraca de lanches' });
+    }
     for (let s = a + 3 + rnd2(c.bi, sg + 3) * 6, k = 0; s < b - 1; s += 14 + rnd2(c.bi, k++ + sg * 9) * 6) {
       if (lamps.some(l => Math.abs(l - s) < 3.5)) continue;
       const h = 4.2 + rnd2(c.bi * 5 + sg, k) * 1.8, ci = Math.floor(rnd2(c.bi + k, 8) * LEAF.length), pink = rnd2(c.bi + k, 2) > .94;

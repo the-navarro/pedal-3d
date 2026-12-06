@@ -53,16 +53,21 @@ export const prop = {
 };
 
 /** Conteúdo de um bloco de natureza entre s=a e s=b (z = -s). */
+const PURPLE = ['#b79cff', '#c9b2ff', '#a98af0'], YEL = ['#ffd66b', '#ffe27a'];
+const T2 = 0;
 export function natureBlock(B, kind, i, a, b) {
-  const F = B.flat;
+  const F = B.flat, mk = (s, name) => B.marks.push({ s, name });
+  const stall = (s, cat, name, sgn = 1) => { const x = sgn * 8.6, k = cat === 'suco' ? '#f08a2f' : '#ec7fbf'; F.box(x - 1, 0, -s - 1.2, x + 1, 1.1, -s + 1.2, '#f1ece4', { top: '#bda98c' }); F.box(x - 1.2, 2.3, -s - 1.4, x + 1.2, 2.5, -s + 1.4, k, { top: k }); F.tube([x - 1.1, 0, -s - 1.3], [x - 1.1, 2.3, -s - 1.3], .04, '#8f8a98', .04, 5); F.tube([x - 1.1, 0, -s + 1.3], [x - 1.1, 2.3, -s + 1.3], .04, '#8f8a98', .04, 5); B.stops.push({ s, cat, name }); };
   [1, -1].forEach(sg => {
     const seed = i * 53 + (sg > 0 ? 1 : 9), rr = k => rnd2(seed, k);
+    if (kind === 'park') return parkSide(B, F, sg, i, a, b, rr, mk, stall);
+    if (kind === 'bridge') return bridgeSide(B, F, sg, i, a, b, rr, mk);
     const side = x => sg * x + (sg < 0 ? -1.2 : 1.1); // distância → x (calçadas até 7 / -9)
     if (kind === 'beach') {
       for (let s = a + 4, k = 0; s < b; s += 11 + rr(k) * 12, k++) { if (sg > 0) prop.palm(F, 8 + rr(k + 1) * 4, -s, 6 + rr(k + 2) * 3, rr(k + 3)); else if (rr(k + 5) > .35) prop.palm(F, -10.5 - rr(k + 1) * 3, -s, 6 + rr(k + 2) * 3, rr(k + 3)); }
       if (sg > 0) {
         for (let s = a + 6, k = 20; s < b; s += 9 + rr(k) * 7, k++) { prop.umbrella(F, 13 + rr(k) * 12, -s, rr(k + 1)); }
-        if (rr(77) > .3) prop.kiosk(F, 12, -(a + 30 + rr(78) * 60), 1);
+        if (rr(77) > .3) { const ks = a + 30 + rr(78) * 60; prop.kiosk(F, 12, -ks, 1); B.stops.push({ s: ks, cat: 'suco', name: 'Quiosque da praia' }); }
         for (let k = 0; k < 3; k++) prop.dune(F, 45 + rr(k) * 40, -(a + 20 + k * 40), 14 + rr(k + 8) * 10, 2 + rr(k + 4) * 3, '#ecd6a2');
       } else { for (let k = 0; k < 4; k++) prop.rock(F, -14 - rr(k + 30) * 8, -(a + 10 + rr(k + 31) * 100), .5 + rr(k + 32) * .6, '#b8b0bd'); }
     } else if (kind === 'forest') {
@@ -89,4 +94,28 @@ export function natureBlock(B, kind, i, a, b) {
       for (let s = a, k = 70; s < b + 20; s += 40 + rr(k) * 30, k++) { if (rr(k + 5) > .4) prop.mesa(F, sg * (60 + rr(k) * 90), -s, 14 + rr(k + 1) * 14, 14 + rr(k + 2) * 26); else prop.dune(F, sg * (40 + rr(k) * 60), -s, 20 + rr(k + 1) * 14, 3 + rr(k + 2) * 5, '#e49a6c'); }
     }
   });
+}
+
+function parkSide(B, F, sg, i, a, b, rr, mk, stall) {
+  const trees = (x0, x1, step, k0) => { for (let s = a + 2, k = k0; s < b; s += step + rr(k) * step, k++) { const x = sg * (x0 + rr(k + 1) * (x1 - x0)), r = rr(k + 2); if (r < .3) prop.tree(F, x, -s, 6 + rr(k + 3) * 3, rr(k + 4)); else { const c = r < .62 ? PURPLE[Math.floor(rr(k + 5) * 3)] : YEL[0]; F.tube([x, 0, -s], [x, 3.2, -s], .15, '#8a6a58', .11, 6); F.ball(x, 4.4, -s, 2.1, c, 1.6, 2.1, 1); F.ball(x + .6, 3.7, -s + .8, 1.3, '#c9b2ff', 1.1, 1.3, 1); } } };
+  trees(9.5, 30, 7, 10);
+  for (let s = a + 6, k = 40; s < b; s += 26 + rr(k) * 10, k++) { const x = sg > 0 ? 7.6 : -9.6; F.tube([x, 0, -s], [x, 5, -s], .07, '#5d5868', .05, 6); B.glow.box(x - .25, 4.95, -s - .25, x + .25, 5.2, -s + .25, '#fff'); B.pool.quad([x - 3, .03, -s + 3], [x + 3, .03, -s + 3], [x + 3, .03, -s - 3], [x - 3, .03, -s - 3], '#fff', [[0, 0], [1, 0], [1, 1], [0, 1]]); F.box(x + sg * 1.2 - .8, 0, -s - 3.2, x + sg * 1.2 + .8, .45, -s - 2.6, '#c9a47c'); F.box(x + sg * 1.2 - .8, .45, -s - 3.2, x + sg * 1.2 + .8, .9, -s - 3.1, '#c9a47c'); }
+  if (sg < 0 && i % 2 === 0) { // lago
+    B.decal.quad([-17, .02, -a], [-90, .02, -a], [-90, .02, -b], [-17, .02, -b], '#7ac0e8'); B.decal.quad([-15.2, .018, -a], [-17, .018, -a], [-17, .018, -b], [-15.2, .018, -b], '#e9dcb4');
+    for (let s = a + 10, k = 70; s < b - 10; s += 30 + rr(k) * 15, k++) { F.ball(-30 - rr(k) * 20, .25, -s, 1.3, '#ffffff', .5, .9, 1); F.ball(-30 - rr(k) * 20 + .9, .6, -s, .45, '#ffffff', .4, .4, 0); } // patinhos
+  }
+  if (sg > 0 && i % 3 === 0) stall(a + 30 + rr(90) * 40, rr(91) > .5 ? 'suco' : 'lanche', rr(91) > .5 ? 'Barraca de sucos' : 'Barraca de lanches');
+  if (sg > 0 && i % 4 === 1) { const s = a + 55; F.ball(60, 0, -s, 30, '#f6f2ec', 11, 30, 1); F.box(34, 0, -s - 28, 86, 4, -s + 28, '#efe9e1', { top: '#d9d3df' }); F.ball(60, 4, -s, 24, '#fafafa', 6, 24, 1); mk(s, 'Oca'); }
+  if (sg > 0 && i % 4 === 3) { const s = a + 20; for (let k = 0; k < 8; k++) F.tube([16, 0, -s - k * 8], [16, 6, -s - k * 8], .5, '#e9e4f0', .5, 8); F.box(14.5, 6, -s - 62, 38, 6.8, -s + 2, '#efe9e1', { top: '#d9d3df' }); for (let k = 0; k < 8; k++) F.tube([36, 0, -s - k * 8], [36, 6, -s - k * 8], .5, '#e9e4f0', .5, 8); mk(s + 20, 'Marquise'); }
+  if (sg < 0 && i % 6 === 2) { const s = a + 60; F.geom && F.box(-27, 0, -s - 3, -21, .8, -s + 3, '#d9d3df', { top: '#d9d3df' }); F.geom(new THREE.CylinderGeometry(.2, 1.8, 1, 4), T(-24, 22, -s, 1, 44, 1, .78), '#f6f2ec'); mk(s, 'Obelisco'); }
+  if (sg > 0 && i % 6 === 5) { const s = a + 40; F.box(14, 0, -s - 6, 26, 2.2, -s + 6, '#a9a3b4', { top: '#bdb6c8' }); for (let k = 0; k < 5; k++) { F.box(16 + k * 1.8, 2.2, -s - 3 + (k % 2) * 3, 17.4 + k * 1.8, 2.2 + 3 + (k % 3), -s - 1 + (k % 2) * 3, '#8f8a98', { top: '#9c97a8' }); } mk(s, 'Monumento às Bandeiras'); }
+}
+function bridgeSide(B, F, sg, i, a, b, rr, mk) {
+  const x = sg > 0 ? 4.35 : -6.2; F.box(x - .2, 0, -b, x + .2, 1.0, -a, '#dcd6e2', { top: '#c9c2d0' });
+  for (let s = a + 5; s < b; s += 20) F.box(x - .3, 0, -s - .25, x + .3, 1.15, -s + .25, '#cfc8da');
+  if (sg > 0 && i % 2 === 1) { // mastro em X e cabos
+    const s = a + 60, z = -s, X0 = 11; F.tube([X0, 0, z + 9], [X0, 75, z - 3], 1.2, '#f2eef6', .6, 6); F.tube([X0, 0, z - 9], [X0, 75, z + 3], 1.2, '#f2eef6', .6, 6); F.tube([X0, 20, z - 3], [X0, 20, z + 3], 1, '#f2eef6', 1, 6);
+    for (let k = -7; k <= 7; k++) { if (!k) continue; F.tube([X0, 72, z + k * .15], [4.4, 1, z - k * 7], .07, '#e9e4f0', .07, 4); }
+    F.box(8, -6, z - 16, 14.5, 0.5, z + 16, '#d8d2de'); mk(s, 'Ponte Estaiada');
+  }
 }
