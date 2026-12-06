@@ -3,6 +3,9 @@ import { World, LN, SCN } from './world.js';
 import { Traffic } from './traffic.js';
 import { setActorNight } from './actors.js';
 import { clamp } from './util.js';
+import { G, add as addMoney, fine, brl, onChange } from './state.js';
+import { sig, STOP } from './lights.js';
+import { crossC } from './world.js';
 import { ROUTE, zoneAt, streetAt } from './route.js';
 
 const PREFS_KEY = 'lary_prefs_v1';
@@ -14,7 +17,7 @@ const P = loadPrefs();
 const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'urban', 'night'];
 let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
 let view = Q.get('view') || P.view || 'first', night = Q.has('night') ? Q.get('night') === '1' : !!P.nightAll;
-let S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
+let mirror = Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
 
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -51,14 +54,27 @@ function routeUI() {
   if (!arrived && S >= ROUTE.total) { arrived = true; banner('🎉 Você chegou ao destino!'); }
   $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' / ' + (ROUTE.total / 1000).toFixed(1).replace('.', ',') + ' km';
 }
+function rules(prevS) {
+  for (const e of traffic.rules(S, prevS, T)) {
+    fine(e.fine);
+    if (e.t === 'red') banner('🚦 Avançou o sinal vermelho! −' + brl(e.fine));
+    else { banner('🚑 Você atropelou um pedestre! −' + brl(e.fine)); vNow = 0; speed = 0; }
+  }
+}
+function sigHud() {
+  const el = $('sig'); if (!world.cross) { el.hidden = true; return; }
+  let best = null; for (let i = Math.floor(S / 120) - 1; i <= Math.floor(S / 120) + 3; i++) { const c = crossC(i), d = c - STOP - S; if (d > -3 && (!best || d < best.d)) best = { d, i }; }
+  if (!best) { el.hidden = true; return; } el.hidden = false; const st = sig(best.i, T).car;
+  el.innerHTML = '<i class="' + st + '"></i> ' + Math.max(0, Math.round(best.d)) + ' m';
+}
 function hud() {
   $('hud-clock').textContent = mm(elapsed / 60) + ':' + mm(elapsed % 60);
   $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' km';
-  $('b-speed').textContent = Math.round(speed) + ' km/h'; routeUI();
+  $('b-speed').textContent = Math.round(speed) + ' km/h'; routeUI(); sigHud(); $('hud-money').textContent = brl(G.money);
 }
 const banner = (txt) => { const b = $('banner'); b.textContent = txt; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 2800); };
 
-$('b-slow').onclick = () => { speed = clamp(speed - 2, 4, 45); hud(); };
+$('b-slow').onclick = () => { speed = clamp(speed - 2, 0, 45); hud(); };
 $('b-fast').onclick = () => { speed = clamp(speed + 2, 4, 45); hud(); };
 $('b-view').onclick = () => { view = view === 'first' ? 'side' : 'first'; savePrefs({ view }); resize(); banner(view === 'first' ? '1ª pessoa 👁' : 'Vista lateral 🚲'); };
 $('b-night').onclick = () => { night = !night; savePrefs({ nightAll: night }); applyNight(); };
@@ -66,7 +82,10 @@ $('b-next').onclick = () => { applyScene(TOUR[(TOUR.indexOf(scene_id) + 1) % TOU
 $('b-scene').onclick = () => $('chips').classList.toggle('show');
 document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { applyScene(b.dataset.s); $('chips').classList.remove('show'); settle(); });
 function settle() { world.update(S, T, camera.position, 99); } // constrói tudo ao redor antes de mostrar
-$('b-reset').onclick = () => { S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
+const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
+function mirrorUI() { const el = $('mirror'); el.hidden = !mirror; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
+$('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
+$('b-reset').onclick = () => { vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
 $('b-play').onclick = () => { playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
@@ -87,11 +106,21 @@ let last = performance.now(), slow = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (playing) { S += speed / 3.6 * dt; T += dt; elapsed += dt; } else dt = 0;
-  traffic.update(S, T, dt, playing ? speed / 3.6 : 0);
+  const prevS = S;
+  if (playing) { vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
+  traffic.update(S, T, dt, vNow, prevS);
+  if (dt > 0) rules(prevS);
+  world.updateSignals(T);
   placeCamera(T);
   world.update(S, T, camera.position, 1);
   renderer.render(scene, camera);
+  if (mirror) { // retrovisor: câmera olhando para trás (quem vem atrás de você)
+    const r = $('mirror').getBoundingClientRect(), H = window.innerHeight, me = traffic.me.group, was = me.visible; me.visible = false;
+    rearCam.fov = mirror === 2 ? 22 : 66; rearCam.aspect = r.width / r.height; rearCam.updateProjectionMatrix();
+    rearCam.position.set(LN.user, 1.45, -S + .3); rearCam.lookAt(LN.user - .15, 1.2, -S + 40);
+    renderer.setScissorTest(true); renderer.setViewport(r.left, H - r.bottom, r.width, r.height); renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
+    renderer.clearDepth(); renderer.render(scene, rearCam); renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, window.innerHeight); me.visible = was;
+  }
   if (frame.n++ % 20 === 0) hud();
   // qualidade adaptativa: se ficar pesado, baixa a resolução
   slow = dt > .03 ? slow + 1 : Math.max(0, slow - 1);
@@ -100,8 +129,8 @@ function frame(now) {
 frame.n = 0;
 
 // primeiro quadro: constrói tudo que está ao redor antes de mostrar
-applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
+mirrorUI(); applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
 world.update(S, 0, new THREE.Vector3(0, 0, -S), 99);
-traffic.update(S, 0, 0, speed / 3.6); traffic.leader.state = 'gone'; traffic.leader.timer = 0;
+traffic.update(S, 0, 0, 0); traffic.leader.state = 'gone'; traffic.leader.timer = 0;
 hud(); requestAnimationFrame(t => { last = t; frame(t); $('load').classList.add('off'); banner(SCN[scene_id].emoji + ' ' + SCN[scene_id].name); });
 window.__pedal = { applyScene, settle, get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };

@@ -3,6 +3,7 @@ import { MB, rnd, rnd2, mod } from './util.js';
 import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, WIN_TILE } from './tex.js';
 import { buildCar, CAR_COLORS } from './actors.js';
 import { natureBlock } from './nature.js';
+import { sig, STOP } from './lights.js';
 import { ROUTE, styleAt } from './route.js';
 const IV = { house: [0, .34], apt: [.34, .56], shop: [.56, .76], school: [.76, .81], hospital: [.81, .85], market: [.85, .91], church: [.91, .94] };
 const MIX = { casas: [['house', .62], ['shop', .2], ['apt', .08], ['school', .03], ['market', .04], ['church', .03]], comercio: [['shop', .5], ['apt', .18], ['market', .1], ['house', .1], ['school', .04], ['church', .03], ['hospital', .05]], predios: [['apt', .6], ['shop', .2], ['house', .08], ['hospital', .05], ['school', .04], ['church', .03]] };
@@ -43,6 +44,7 @@ export class World {
     this.mFlat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.mDecal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.mLamp = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.mSign = new THREE.MeshLambertMaterial({ map: this.signTex, emissiveMap: this.signTex, emissive: 0xffffff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mPool = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,230,160,.4)', 'rgba(255,236,170,0)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     this.road = new THREE.Mesh(new THREE.PlaneGeometry(24, 240).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.roadFor(SCN.urban) }));
@@ -102,6 +104,18 @@ export class World {
   }
 
   skyFor(E) { const k = E.top + E.bot; this._sk = this._sk || {}; return this._sk[k] || (this._sk[k] = skyTex(E.top, E.bot)); }
+  updateSignals(T) {
+    const ON = { r: [1, .18, .18], y: [1, .82, .2], g: [.2, 1, .5] }, OFF = { r: [.2, .07, .07], y: [.2, .16, .05], g: [.05, .17, .1] };
+    this.blocks.forEach(g => {
+      const sg = g.sig; if (!sg) return; const st = sig(sg.i, T), bl = st.ped === 'f' && (((T * 3) | 0) % 2) ? 'b' : '', key = st.car + st.ped + bl; if (key === sg.key) return; sg.key = key;
+      const col = sg.mesh.geometry.attributes.color;
+      for (const d of sg.defs) {
+        const on = d.kind === 'ped' ? (d.k === 'r' ? st.ped === 'r' : (st.ped === 'g' || (st.ped === 'f' && !bl))) : d.k === st.car, c = (on ? ON : OFF)[d.k];
+        for (let v = d.a; v < d.b; v++) col.setXYZ(v, c[0], c[1], c[2]);
+      }
+      col.needsUpdate = true;
+    });
+  }
   update(S, t, cam, budget = 1) {
     const sn = Math.floor(S / 8) * 8;
     this.road.position.set(0, 0, -(sn + 100));
@@ -109,22 +123,22 @@ export class World {
     this.sky.position.set(cam.x, 0, cam.z);
     this.clouds.children.forEach(c => { c.position.x = mod(c.userData.base + t * 1.5 + 350, 700) - 350; });
     // blocos necessários
-    const need = new Set(), ah = this.ahead, i0 = Math.floor((S - 80) / 120) - 1, i1 = Math.floor((S + ah + 20) / 120) + 1;
-    for (let i = i0; i <= i1; i++) { const [a, b] = this.range(i); if (b > S - 60 && a < S + ah) need.add(i); }
+    const need = new Set(), ah = this.ahead, i0 = Math.floor((S - 150) / 120) - 1, i1 = Math.floor((S + ah + 20) / 120) + 1;
+    for (let i = i0; i <= i1; i++) { const [a, b] = this.range(i); if (b > S - 130 && a < S + ah) need.add(i); }
     let built = 0;
     for (const i of need) if (!this.blocks.has(i) && built < budget) { this.blocks.set(i, this.buildBlock(i)); built++; }
     for (const [i, b] of this.blocks) if (!need.has(i) && !(this.blocks.size <= need.size)) { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(i); }
     return built;
   }
   ready(S) { // todos os blocos próximos já existem?
-    for (let i = Math.floor((S - 80) / 120) - 1; i <= Math.floor((S + this.ahead + 20) / 120) + 1; i++) {
-      const [a, b] = this.range(i); if (b > S - 60 && a < S + this.ahead && !this.blocks.has(i)) return false;
+    for (let i = Math.floor((S - 150) / 120) - 1; i <= Math.floor((S + this.ahead + 20) / 120) + 1; i++) {
+      const [a, b] = this.range(i); if (b > S - 130 && a < S + this.ahead && !this.blocks.has(i)) return false;
     } return true;
   }
 
   buildBlock(i) {
     const [a, b] = this.range(i), kind = this.scn.kind;
-    const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true) };
+    const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true), lamps: new MB(), defs: [] };
     if (this.cross) {
       [1, -1].forEach(sg => { const c = this.ctx(B, sg, i); this.lots(c, a, b); if (kind === 'city') this.back(c, a, b); this.furniture(c, a, b); });
       this.crossing(B, crossC(i), i);
@@ -132,6 +146,7 @@ export class World {
     const g = new THREE.Group();
     const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; g.add(m); if (name) g[name] = m; return m; };
     add(B.tex, this.mTex); add(B.flat, this.mFlat); add(B.decal, this.mDecal); add(B.glow, this.mGlow); add(B.sign, this.mSign); add(B.pool, this.mPool, 'pools');
+    if (!B.lamps.empty) { const m = add(B.lamps, this.mLamp); g.sig = { mesh: m, defs: B.defs, i, key: '' }; }
     if (g.pools) g.pools.visible = this.night; g.pools && (g.pools.renderOrder = 2);
     this.scene.add(g); return g;
   }
@@ -277,6 +292,21 @@ export class World {
     }
   }
 
+  signals(B, c) {
+    const F = B.flat, L = B.lamps, defs = B.defs;
+    const lamp = (kind, k, x0, y0, z0, x1, y1, z1) => { const a = L.p.length / 3; L.box(x0, y0, z0, x1, y1, z1, '#ffffff'); defs.push({ kind, k, a, b: L.p.length / 3 }); };
+    const head = (x, s, face, kind, y) => {
+      const z = -s, w = kind === 'car' ? .2 : .14, hh = kind === 'car' ? .55 : .36, r = kind === 'car' ? .11 : .075;
+      F.box(x - w, y - hh, z - .14, x + w, y + hh, z + .14, '#2b2733'); F.tube([x, 0, z - face * .22], [x, y + hh + .2, z - face * .22], .09, '#4a4553', .07, 6);
+      [['r', 1], ['y', 0], ['g', -1]].forEach(([k, o]) => lamp('car', k, x - r, y + o * hh * .62 - r, z + face * .15 - .02, x + r, y + o * hh * .62 + r, z + face * .15 + .02));
+    };
+    head(3.8, c + 9.4, 1, 'car', 4.3); head(3.8, c + 9.4, 1, 'bike', 2.4); head(-5.9, c - 9.4, -1, 'car', 4.3); head(-5.9, c - 9.4, -1, 'bike', 2.4);
+    const ped = (x, s, fx) => {
+      const z = -s, xh = x + fx * .22, y = 2.5; F.box(xh - .1, y - .3, z - .17, xh + .1, y + .3, z + .17, '#2b2733'); F.tube([x, 0, z], [x, y + .5, z], .08, '#4a4553', .06, 6);
+      lamp('ped', 'r', xh + fx * .1 - .02, y + .08, z - .09, xh + fx * .1 + .02, y + .26, z + .09); lamp('ped', 'g', xh + fx * .1 - .02, y - .26, z - .09, xh + fx * .1 + .02, y - .08, z + .09);
+    };
+    [c - 8.7, c + 8.7].forEach(s => { ped(3.8, s, -1); ped(-5.9, s, 1); });
+  }
   crossing(B, c, bi) {
     const A = '#5b5666', SW = '#d9d3df';
     const q = (x0, x1, s0, s1, y, col) => B.decal.quad([x0, y, -s0], [x1, y, -s0], [x1, y, -s1], [x0, y, -s1], col);
@@ -284,6 +314,9 @@ export class World {
     q(FR - .3, 70, c - GAP, c - SWH, .013, SW); q(FR - .3, 70, c + SWH, c + GAP, .013, SW); q(-70, FL + .3, c - GAP, c - SWH, .013, SW); q(-70, FL + .3, c + SWH, c + GAP, .013, SW);
     // faixa tracejada no centro da rua lateral
     for (let x = 9; x < 69; x += 6) { q(x, x + 3, c - .08, c + .08, .02, '#f3f1f6'); q(-x - 3, -x, c - .08, c + .08, .02, '#f3f1f6'); }
+    // linhas de retenção + semáforos (carros, bicicletas e pedestres)
+    q(-2.5, 3.25, c - STOP - .2, c - STOP + .2, .026, '#f5f3f8'); q(-5.45, -2.55, c + STOP - .2, c + STOP + .2, .026, '#f5f3f8');
+    this.signals(B, c);
     // faixa de pedestre antes e depois do cruzamento (na rua principal)
     [[c - 8.4, c - 5.4], [c + 5.4, c + 8.4]].forEach(([s0, s1]) => { for (let x = -5.1; x < 3.1; x += 1) q(x, x + .5, s0, s1, .025, '#f5f3f8'); });
   }

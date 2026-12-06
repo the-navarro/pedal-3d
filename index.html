@@ -13,7 +13,8 @@
 <div class="hud">
   <span class="hc" id="hud-clock">00:00</span>
   <span><small>Rota virtual</small><br><b id="hud-km">0,00 km</b></span>
-  <span id="hud-bpm">💓 --</span>
+  <span id="sig" hidden></span>
+  <span id="hud-money">R$ 0,00</span>
 </div>
 <div class="route-bar" id="route-bar" hidden></div>
 <div class="banner" id="banner"></div>
@@ -21,15 +22,22 @@
   <button data-s="route">🗺️ Rota SP</button><button data-s="beach">🏖️ Praia</button><button data-s="field">🌻 Campo</button><button data-s="town">🏡 Cidadezinha</button><button data-s="forest">🌲 Floresta</button>
   <button data-s="mountain">🏔️ Montanhas</button><button data-s="sunset">🌅 Pôr do sol</button><button data-s="urban">🏙️ Cidade</button><button data-s="night">🌃 Noite</button>
 </div>
+<div id="mirror" hidden><span id="mirror-lbl">🪞 Retrovisor</span></div>
+<div class="tools" id="tools">
+  <button id="b-view" aria-label="Trocar visão" title="1ª pessoa / ver você pedalando">👁</button>
+  <button id="b-mirror" aria-label="Retrovisor" title="Retrovisor">🪞</button>
+  <button id="b-scene" aria-label="Cenários" title="Cenários e passeios">🗺️</button>
+  <button id="b-next" aria-label="Próximo cenário" title="Próximo cenário">⏭</button>
+  <button id="b-night" aria-label="Dia ou noite" title="Dia / noite">🌙</button>
+  <button id="b-phone" aria-label="Celular" title="Celular (apps de entrega)">📱</button>
+  <button id="b-shop" aria-label="Loja" title="Loja do ciclista">🛍️</button>
+  <button id="b-reset" aria-label="Reiniciar" title="Reiniciar">↺</button>
+</div>
 <div class="bar" id="bar">
   <button id="b-slow" aria-label="Mais devagar">−</button>
   <b id="b-speed">18 km/h</b>
   <button id="b-fast" aria-label="Mais rápido">+</button>
-  <button id="b-view" aria-label="Trocar visão" title="1ª pessoa / ver você pedalando">👁</button>
-  <button id="b-scene" aria-label="Cenários" title="Cenários">🗺️</button>
-  <button id="b-next" aria-label="Próximo cenário" title="Próximo cenário">⏭</button>
-  <button id="b-night" aria-label="Dia ou noite" title="Dia / noite">🌙</button>
-  <button id="b-reset" aria-label="Reiniciar" title="Reiniciar">↺</button>
+  <button id="b-act" class="act" hidden></button>
   <button id="b-play" aria-label="Pausar">❚❚</button>
 </div>
 <div class="load" id="load">Carregando a cidade… 🚲</div>

@@ -105,7 +105,7 @@ export function randomPal(seed) {
 }
 
 /** Constrói um ciclista (frente = +z local). Retorna {group, update(crank, wheel, t)} */
-export function makeCyclist(pal, withLantern = true) {
+export function makeCyclist(pal, withLantern = true, extras = {}) {
   const root = new THREE.Group(), st = new MB(), li = new MB();
   const BB = [0, .3, -.02], RA = [0, .34, -.52], FA = [0, .34, .5], S0 = [0, .9, -.2], HT = [0, 1.0, .35], HB = [0, .8, .4], BAR = [0, 1.1, .3];
   const fc = pal.bike, dk = '#3a3542';
@@ -115,6 +115,11 @@ export function makeCyclist(pal, withLantern = true) {
   st.tube(S0, [0, .96, -.22], .014, dk); st.box(-.06, .955, -.36, .06, .99, -.06, '#46404e');
   [-1, 1].forEach(sx => st.tube([sx * .28, 1.1, .22], [sx * .36, 1.1, .22], .022, '#2e2a35', .022, 6)); // manoplas
   st.box(-.04, .62, .43, .04, .78, .5, fc); // paralama/farol
+  if (extras && extras.basket) { // cestinha
+    const bc = '#d9a85b', bd = '#b88740';
+    st.box(-.2, .93, .34, .2, .96, .64, bd); st.box(-.2, .96, .34, -.17, 1.17, .64, bc); st.box(.17, .96, .34, .2, 1.17, .64, bc); st.box(-.2, .96, .61, .2, 1.17, .64, bc); st.box(-.2, .96, .34, .2, 1.17, .37, bc);
+    st.ball(-.06, 1.2, .5, .07, '#ff9ec7', .06, .06, 0); st.ball(.07, 1.21, .46, .07, '#ffe27a', .06, .06, 0); st.ball(0, 1.19, .56, .06, '#c9b2ff', .05, .05, 0);
+  }
   // corpo
   const lean = pal.female === false ? .14 : .1, hip = [0, .98, -.2], cl = Math.cos(lean), sl = Math.sin(lean);
   const T = (x, y, z) => [hip[0] + x, hip[1] + y * cl - z * sl, hip[2] + y * sl + z * cl]; // ponto no tronco (inclinado)
