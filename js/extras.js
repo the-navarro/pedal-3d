@@ -54,7 +54,7 @@ export const Extras = {
   update(dt, S, v, camera) {
     if (this.ctx.world.scene.fog.far !== this.setFar) this.applyFog();
     if (dt > 0) {
-      v = Math.max(0, v); G.km += v * dt / 1000; if (this.ctx.night()) G.flags.noite = true;
+      v = Math.max(0, v); G.km += v * dt / 1000; if (v > .3) { G.ses = G.ses || { sec: 0, m: 0 }; G.ses.sec += dt; G.ses.m += v * dt; } if (this.ctx.night()) G.flags.noite = true;
       const sc = this.ctx.sceneId(); { if (!G.visited.includes(sc) && ['ibira', 'masp', 'se', 'teatro', 'ponte', 'beach', 'mountain'].includes(sc)) G.visited.push(sc); }
       if ((this.saveT += dt) > 2) { this.saveT = 0; for (const a of ACH) if (!G.ach.includes(a[0]) && a[2]()) { G.ach.push(a[0]); chime(1040); this.ctx.banner('🏆 Conquista: ' + a[1]); } save(); }
     }

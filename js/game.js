@@ -1,4 +1,4 @@
-import { saudeHtml } from './health.js';
+import * as Saude from './health.js';
 import * as THREE from 'three';
 import { G, add, fine, save, brl } from './state.js';
 import { STATIONS, streetAt } from './route.js';
@@ -77,7 +77,8 @@ export const Game = {
     else if (a === 'eat') this.eat(v);
     else if (a === 'wear') this.wear(v);
     else if (a === 'bag') this.bag();
-    else if (a === 'saude') { this.view = 'saude'; this.open(saudeHtml()); }
+    else if (a === 'saude') { this.view = 'saude'; const r = () => { if (this.view === 'saude') this.open(Saude.html()); }; r(); Saude.load(r); }
+    else if (['apisave', 'apiclear', 'reload', 'open', 'wsave'].includes(a)) Saude.act(a, v, () => { if (this.view === 'saude') this.open(Saude.html()); }, this.ctx);
     else if (a === 'metro') this.metroGo(+v);
   },
   /* ----- celular ----- */

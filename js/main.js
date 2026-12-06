@@ -160,6 +160,7 @@ function frame(now) {
 }
 frame.n = 0;
 
+import('./health.js').then(H => { H.pullGame().then(() => H.syncGame()); setInterval(() => H.syncGame(), 60000); });
 Extras.init({ scene, world, banner: t => banner(t), night: () => night, sceneId: () => scene_id });
 // primeiro quadro: constrói tudo que está ao redor antes de mostrar
 mirrorUI(); applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
