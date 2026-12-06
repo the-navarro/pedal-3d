@@ -1,3 +1,4 @@
+import { saudeHtml } from './health.js';
 import * as THREE from 'three';
 import { G, add, fine, save, brl } from './state.js';
 import { STATIONS, streetAt } from './route.js';
@@ -76,6 +77,7 @@ export const Game = {
     else if (a === 'eat') this.eat(v);
     else if (a === 'wear') this.wear(v);
     else if (a === 'bag') this.bag();
+    else if (a === 'saude') { this.view = 'saude'; this.open(saudeHtml()); }
     else if (a === 'metro') this.metroGo(+v);
   },
   /* ----- celular ----- */
@@ -83,7 +85,7 @@ export const Game = {
     this.view = 'phone';
     const apps = Object.entries(APPS).map(([k, a]) => '<button class="app" data-g="app:' + k + '" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + (this.online === k ? '<small>● online</small>' : '') + '</button>').join('');
     this.open('<div class="ph-top"><b>📱 Celular</b><span>' + brl(G.money) + ' · ⚡' + Math.round(this.energy) + '%</span><button data-g="close">✕</button></div><div class="apps">' + apps +
-      '<button class="app" data-g="shop:online" style="background:#a78bfa;color:#fff">🛍️ Loja<small>itens para você e a bike</small></button><button class="app" data-g="bag:" style="background:#7be0a8;color:#0d3d27">🎒 Meus itens</button></div>' +
+      '<button class="app" data-g="shop:online" style="background:#a78bfa;color:#fff">🛍️ Loja<small>itens para você e a bike</small></button><button class="app" data-g="bag:" style="background:#7be0a8;color:#0d3d27">🎒 Meus itens</button><button class="app" data-g="saude:" style="background:#c9f2dc;color:#0d3d27">💚 Saúde<small>treino, Mounjaro, peso</small></button></div>' +
       '<p class="hint">Entregas feitas: ' + G.delivered + ' · Ganhos totais: ' + brl(G.earned) + ' · Multas: ' + brl(G.fines) + '</p>');
   },
   app(k) {
