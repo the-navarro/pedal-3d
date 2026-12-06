@@ -12,6 +12,7 @@ const remap = (st, r) => { const t = MIX[st]; if (!t) return r; let a = 0; for (
 /** posições laterais (x) das faixas */
 export const LN = { user: 2.6, contra: 1.2, carSame: -1.0, carOpp: -4.0, curbR: 3.3 };
 export const crossC = i => i * 120 + 40 + 40 * rnd(i * 7.7 + 1.3);
+const HOME0 = -10, HOME1 = 14, DOOR_S = 1.5, DOOR_W = 3.4;
 const GAP = 5.5, SWH = 4.5, FR = 7.3, FL = -9.3;
 const snap = v => Math.max(3.2, Math.floor(v / 3.2) * 3.2);
 
@@ -81,7 +82,7 @@ export class World {
   /** troca de cenário (limpa os blocos; a cena se reconstrói ao redor) */
   setScene(id, night) {
     this.scn = SCN[id]; this.road.material.map = this.roadFor(this.scn); this.road.material.needsUpdate = true;
-    this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear();
+    this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear(); this.doorMesh = null;
     const k = this.scn.kind; this.sea.visible = this.foam.visible = k === 'beach';
     this.cross = k === 'city' || k === 'town'; this.skyMat.visible = k === 'city';
     this.night = null; this.setNight(night); // reaplica o ambiente
@@ -104,6 +105,7 @@ export class World {
   }
 
   skyFor(E) { const k = E.top + E.bot; this._sk = this._sk || {}; return this._sk[k] || (this._sk[k] = skyTex(E.top, E.bot)); }
+  setDoor(o) { this.doorOpen = o; if (this.doorMesh) this.doorMesh.scale.y = Math.max(.02, 1 - o); }
   updateSignals(T) {
     const ON = { r: [1, .18, .18], y: [1, .82, .2], g: [.2, 1, .5] }, OFF = { r: [.2, .07, .07], y: [.2, .16, .05], g: [.05, .17, .1] };
     this.blocks.forEach(g => {
@@ -127,7 +129,7 @@ export class World {
     for (let i = i0; i <= i1; i++) { const [a, b] = this.range(i); if (b > S - 130 && a < S + ah) need.add(i); }
     let built = 0;
     for (const i of need) if (!this.blocks.has(i) && built < budget) { this.blocks.set(i, this.buildBlock(i)); built++; }
-    for (const [i, b] of this.blocks) if (!need.has(i) && !(this.blocks.size <= need.size)) { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(i); }
+    for (const [i, b] of this.blocks) if (!need.has(i) && !(this.blocks.size <= need.size)) { if (b.children.includes(this.doorMesh)) this.doorMesh = null; this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(i); }
     return built;
   }
   ready(S) { // todos os blocos próximos já existem?
@@ -146,6 +148,7 @@ export class World {
     const g = new THREE.Group();
     const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; g.add(m); if (name) g[name] = m; return m; };
     add(B.tex, this.mTex); add(B.flat, this.mFlat); add(B.decal, this.mDecal); add(B.glow, this.mGlow); add(B.sign, this.mSign); add(B.pool, this.mPool, 'pools');
+    if (B.door) { const dm = new THREE.Mesh(B.door.geom.build(), this.mFlat); dm.position.y = 2.35; dm.userData.zc = B.door.z; g.add(dm); this.doorMesh = dm; this.setDoor(this.doorOpen || 0); }
     if (!B.lamps.empty) { const m = add(B.lamps, this.mLamp); g.sig = { mesh: m, defs: B.defs, i, key: '' }; }
     if (g.pools) g.pools.visible = this.night; g.pools && (g.pools.renderOrder = 2);
     this.scene.add(g); return g;
@@ -164,6 +167,9 @@ export class World {
   }
 
   lots(c, a, b) {
+    if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
+  }
+  lotsSeg(c, a, b) {
     const { sgn, bi } = c, seedB = bi * 101 + (sgn > 0 ? 1 : 2);
     const plan = []; let s = a, k = 0;
     while (s < b - 1) {
@@ -243,6 +249,23 @@ export class World {
     for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2, cx = c.X(2.6); B.flat.at(cx, 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
     for (let k = 0; k <= n; k++) c.bx(B.decal, 5.0, 5.3, s0 + 2.5 + k * 5.8 - .06, s0 + 2.5 + k * 5.8 + .06, .02, .02, '#f5f3f8', { sides: false });
+  }
+  /** casa da Lary: início da rota, com garagem e portão animado */
+  home(c, s0, s1) {
+    const B = c.B, F = B.flat, g0 = DOOR_S - DOOR_W / 2, g1 = DOOR_S + DOOR_W / 2, wc = '#ffe3ef', mc = '#d9ecff';
+    c.bx(F, 0, .28, s0 + .1, g0 - .3, 0, 1.75, mc); c.bx(F, 0, .28, g1 + .3, s1 - .1, 0, 1.75, mc);
+    c.bx(F, 0, .3, g0 - .3, g0, 0, 2.7, '#9c8fb0'); c.bx(F, 0, .3, g1, g1 + .3, 0, 2.7, '#9c8fb0'); c.bx(F, 0, .3, g0, g1, 2.35, 2.7, '#9c8fb0');
+    c.bx(F, 0, 20, s0 + .1, s0 + .38, 0, 1.75, mc); c.bx(F, 0, 20, s1 - .38, s1 - .1, 0, 1.75, mc); c.bx(F, 19.7, 20, s0 + .1, s1 - .1, 0, 1.75, mc);
+    c.bx(F, .28, 6.6, g0 - .3, g0, 0, 2.7, '#e9e4f0'); c.bx(F, .28, 6.6, g1, g1 + .3, 0, 2.7, '#e9e4f0'); c.bx(F, 0, 6.6, g0 - .3, g1 + .3, 2.7, 2.95, '#cfc8da');
+    c.bx(B.decal, .28, 6.6, g0, g1, .015, .015, '#8a8494', { sides: false });
+    c.bx(B.decal, .3, 6.5, s0 + .4, g0 - .4, .014, .014, '#a8d99b', { sides: false }); c.bx(B.decal, .3, 6.5, g1 + .4, s1 - .4, .014, .014, '#a8d99b', { sides: false });
+    c.bx(B.tex, 6.6, 6.6 + 9.6, s0 + 1.6, s1 - 1.6, 0, 6.4, wc, { uv: c.uv(777), top: wc });
+    const x0 = c.X(6.45), x1 = c.X(6.6 + 9.75); F.gableX(Math.min(x0, x1), Math.max(x0, x1), -(s1 - 1.4), -(s0 + 1.4), 6.4, 2.6, '#d98d78', wc);
+    c.bx(F, 6.1, 6.6, 7.5, 9.1, 0, 2.2, '#8a6a9a'); // porta da casa
+    F.ball(c.X(2), .55, -(s1 - 1.2), .8, LEAF[1], .6, .8, 1); F.ball(c.X(2.4), .5, -(s0 + 1.2), .7, LEAF[2], .55, .7, 1); F.ball(c.X(1.4), .35, -(s1 - 3.2), .45, '#f6b6d2', .35, .45, 1);
+    // portão (ripas) com pivô no topo
+    const D = new MB(), n = 8, hh = 2.3 / n; for (let k = 0; k < n; k++) c.bx(D, .02, .16, g0, g1, -(k + 1) * hh, -k * hh - .02, k % 2 ? '#c4b3e6' : '#d3c5ef');
+    B.door = { geom: D, x: c.X(.1), z: -(g0 + g1) / 2 };
   }
   mall(c, s0, s1, seed) {
     const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 14, d1 = d0 + 12.8;

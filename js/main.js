@@ -6,6 +6,8 @@ import { clamp } from './util.js';
 import { G, add as addMoney, fine, brl, onChange } from './state.js';
 import { sig, STOP } from './lights.js';
 import { crossC } from './world.js';
+import { Garage } from './garage.js';
+import { FEMALE } from './actors.js';
 import { ROUTE, zoneAt, streetAt } from './route.js';
 
 const PREFS_KEY = 'lary_prefs_v1';
@@ -26,7 +28,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, .08, 520);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
-const traffic = new Traffic(scene, 1);
+const traffic = new Traffic(scene);
+const garage = new Garage(scene, world, traffic, t => banner(t));
+let phase = 'ride';
+function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); garage.start(FEMALE, {}); $('b-play').textContent = '⏳'; }
 
 function applyScene(id, announce = true) {
   scene_id = id; const sc = SCN[id]; if (sc.forceNight) night = true; else if (id !== 'night' && P.nightAll === undefined && !Q.has('night')) night = false;
@@ -34,6 +39,7 @@ function applyScene(id, announce = true) {
   const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town', cross: world.cross });
   savePrefs({ scene: id }); document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
   lastZone = null; mall = S >= ROUTE.viaM; arrived = S >= ROUTE.total;
+  if (sc.route && S < 20) startGarage(); else if (phase === 'garage') { phase = 'ride'; traffic.meLock = false; world.setDoor(0); }
   if (announce) banner(sc.emoji + ' ' + sc.name); S = Math.max(S, 0);
 }
 function applyNight() { world.setNight(night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙'; }
@@ -85,8 +91,9 @@ function settle() { world.update(S, T, camera.position, 99); } // constrói tudo
 const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
 function mirrorUI() { const el = $('mirror'); el.hidden = !mirror; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
 $('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
-$('b-reset').onclick = () => { vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
-$('b-play').onclick = () => { playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
+$('b-reset').onclick = () => { if (SCN[scene_id].route) { startGarage(); return; } vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
+$('b-play').onclick = () => {
+  if (phase === 'garage') { garage.go(); return; } playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 function placeCamera(t) {
@@ -107,6 +114,13 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   const prevS = S;
+  if (phase === 'garage') {
+    T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T);
+    if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; }
+    else $('b-play').textContent = garage.ready ? '▶ Sair' : '⏳';
+    if (phase === 'garage') garage.cam(camera); else placeCamera(T);
+    world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
+  }
   if (playing) { vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
   traffic.update(S, T, dt, vNow, prevS);
   if (dt > 0) rules(prevS);

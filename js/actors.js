@@ -70,15 +70,16 @@ export function makeCar(type, ci) {
 /* ---------- PEDESTRE ---------- */
 const SKIN = ['#f7d3b5', '#e8b48f', '#c98d63', '#8d5a3b', '#f1c7a5'], HAIR = ['#3b2a22', '#5a3426', '#d9b36a', '#1f1a22', '#9a4a32'];
 const CLOTH = ['#ff9ec7', '#9ad0f5', '#ffe07a', '#b6e3a8', '#c9b2f2', '#ffffff', '#f4a27a', '#e8788a'], PANT = ['#4a5a8a', '#3a3640', '#8b7bb0', '#6a7d68', '#b9a58a', '#5a3d6e'];
-export function makePed(seed) {
+export function makePed(seed, o = {}) {
   const r = i => rnd(seed * 13.7 + i), pick = (a, i) => a[Math.floor(r(i) * a.length) % a.length];
-  const skin = pick(SKIN, 1), hair = pick(HAIR, 2), top = pick(CLOTH, 3), pant = pick(PANT, 4), fem = r(5) > .45;
+  const skin = o.skin || pick(SKIN, 1), hair = o.hair || pick(HAIR, 2), top = o.top || pick(CLOTH, 3), pant = o.pant || pick(PANT, 4), fem = o.fem !== undefined ? o.fem : r(5) > .45;
   const s = .96 + r(6) * .08, b = new MB();
   const prof = fem ? [[.1, .76], [.15, .86], [.11, 1.05], [.14, 1.2], [.12, 1.3], [.05, 1.36]] : [[.12, .76], [.15, .9], [.16, 1.1], [.17, 1.28], [.06, 1.36]];
   b.geom(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 10), new THREE.Matrix4().makeScale(1.1, 1, .75), top);
   b.tube([0, 1.34, 0], [0, 1.4, 0], .05, skin);
   b.ball(0, 1.46, 0, .095, skin, .105, .095, 1);
   b.ball(0, 1.5, -.02, .1, hair, .1, .1, 1);
+  if (o.helmet) { b.ball(0, 1.54, -.01, .105, '#ffffff', .065, .108, 1); b.box(-.012, 1.6, -.1, .012, 1.615, .1, '#ff8fc6', { top: '#ff8fc6' }); }
   if (fem) b.tube([0, 1.52, -.09], [0, 1.2, -.12], .045, hair, .02);
   [-1, 1].forEach(sx => { b.tube([sx * .2, 1.26, 0], [sx * .24, .84, .02], .035, skin, .03); b.ball(sx * .24, .8, .02, .035, skin, .035, .035, 0); });
   const g = new THREE.Group(); g.add(mesh(b.build()));
@@ -121,6 +122,7 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
     st.ball(-.06, 1.2, .5, .07, '#ff9ec7', .06, .06, 0); st.ball(.07, 1.21, .46, .07, '#ffe27a', .06, .06, 0); st.ball(0, 1.19, .56, .06, '#c9b2ff', .05, .05, 0);
   }
   // corpo
+  const v0 = st.p.length / 3;
   const lean = pal.female === false ? .14 : .1, hip = [0, .98, -.2], cl = Math.cos(lean), sl = Math.sin(lean);
   const T = (x, y, z) => [hip[0] + x, hip[1] + y * cl - z * sl, hip[2] + y * sl + z * cl]; // ponto no tronco (inclinado)
   const mT = new THREE.Matrix4().makeRotationX(lean).setPosition(hip[0], hip[1], hip[2]);
@@ -160,6 +162,7 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
     [-.022, 0, .022].forEach((o, k) => st.ball(hx2 + sx * o * .0 + o, hy2 - .022, hz2 + .05, .02, k === 1 ? pal.skin : '#efc3a4', .022, .024, 0));
     st.tube([sx * .29, hy2 + .015, hz2 - .03], [sx * .295, hy2 - .012, hz2 + .05], .017, pal.skin, .013);
   });
+  if (extras && extras.noRider) { const v1 = st.p.length / 3; ['p', 'n', 'c'].forEach(k => st[k].splice(v0 * 3, (v1 - v0) * 3)); }
   if (withLantern) { st.box(-.025, 1.12, .3, .025, 1.17, .34, '#4a4452'); li.box(-.016, 1.125, .335, .016, 1.16, .35, '#fff6cf'); }
   root.add(mesh(st.build())); if (withLantern) root.add(mesh(li.build(), M.light));
   if (withLantern) {
@@ -196,6 +199,7 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
     const pb = new MB(); pb.tube([0, 0, 0], [0, -.2, -.02], .036, pal.hair, .016, 7); pb.ball(0, 0, 0, .04, pal.hair, .04, .04, 1); pb.ball(0, -.01, 0, .03, pal.helmetStripe, .02, .03, 0);
     pony = mesh(pb.build()); pony.position.set(hx, hy + .0, hz - .12); root.add(pony);
   }
+  if (extras && extras.noRider) { legs.forEach(l => root.remove(l.thigh, l.shin, l.foot, l.knee)); if (pony) root.remove(pony); }
   const hipJ = [.085, .98, -.2];
   const tmp = { knee: null };
   function update(crankA, wheelA, t) {
