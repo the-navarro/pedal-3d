@@ -3,6 +3,10 @@ import { MB, rnd, rnd2, mod } from './util.js';
 import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, WIN_TILE } from './tex.js';
 import { buildCar, CAR_COLORS } from './actors.js';
 import { natureBlock } from './nature.js';
+import { ROUTE, styleAt } from './route.js';
+const IV = { house: [0, .34], apt: [.34, .56], shop: [.56, .76], school: [.76, .81], hospital: [.81, .85], market: [.85, .91], church: [.91, .94] };
+const MIX = { casas: [['house', .62], ['shop', .2], ['apt', .08], ['school', .03], ['market', .04], ['church', .03]], comercio: [['shop', .5], ['apt', .18], ['market', .1], ['house', .1], ['school', .04], ['church', .03], ['hospital', .05]], predios: [['apt', .6], ['shop', .2], ['house', .08], ['hospital', .05], ['school', .04], ['church', .03]] };
+const remap = (st, r) => { const t = MIX[st]; if (!t) return r; let a = 0; for (const [ty, w] of t) { if (r < a + w) return (IV[ty][0] + IV[ty][1]) / 2; a += w; } return .3; };
 
 /** posições laterais (x) das faixas */
 export const LN = { user: 2.6, contra: 1.2, carSame: -1.0, carOpp: -4.0, curbR: 3.3 };
@@ -21,6 +25,7 @@ export const SCN = {
   forest:   { name: 'Floresta', emoji: '🌲', kind: 'forest', side: '#c7b9a0', day: { top: '#bfe3dc', bot: '#f1f7ee', ground: '#5f9e75', hemiI: 2.2 }, cars: .25, fogF: 150 },
   mountain: { name: 'Montanhas', emoji: '🏔️', kind: 'mountain', side: '#d3ccdb', day: { top: '#7fc4ff', bot: '#eaf6ff', ground: '#9bc59a' }, cars: .3, fogF: 360 },
   sunset:   { name: 'Pôr do sol', emoji: '🌅', kind: 'desert', side: '#e0b497', day: { top: '#4b2a7a', bot: '#ff9a6b', ground: '#d9895f', disc: '#ffd27a', discY: 32, hemiS: '#ffd2b4', hemiG: '#8a5a7a', hemiI: 2.2, sun: '#ff9a5a', sunI: 1.5 }, cars: .3, fogF: 220 },
+  route:    { name: 'Rota São Paulo', emoji: '🗺️', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190, route: true },
   urban:    { name: 'Cidade', emoji: '🏙️', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190 },
   night:    { name: 'Noite', emoji: '🌃', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190, forceNight: true }
 };
@@ -148,8 +153,10 @@ export class World {
     const plan = []; let s = a, k = 0;
     while (s < b - 1) {
       let r = rnd2(seedB, k++); let type, len; const town = this.scn.kind === 'town';
+      const st = this.scn.route ? styleAt((a + b) / 2) : null; if (st) r = remap(st, r);
       if (town) r = r < .6 ? r * .56 : r < .84 ? .56 + (r - .6) * .8 : ((r - .84) / .16 < .3 ? .78 : (r - .84) / .16 < .7 ? .88 : .92);
-      if (r < .34) { type = 'house'; len = 13 + rnd2(seedB, k * 3) * 6; }
+      if (this.scn.route && sgn > 0 && s <= ROUTE.viaM && s + 44 >= ROUTE.viaM && !plan.some(p => p.type === 'mall')) { type = 'mall'; len = 44; }
+      else if (r < .34) { type = 'house'; len = 13 + rnd2(seedB, k * 3) * 6; }
       else if (r < .56) { type = 'apt'; len = 15 + rnd2(seedB, k * 3) * 9; }
       else if (r < .76) { type = 'shop'; len = 10 + rnd2(seedB, k * 3) * 6; }
       else if (r < .81) { type = 'school'; len = 32; }
@@ -218,9 +225,18 @@ export class World {
     c.bx(B.tex, d0, d1, snap2(a, bb).a, snap2(a, bb).b, 0, 6.4, '#fff3d6', { uv: c.uv(seed), top: '#bdb6c8' });
     c.bx(B.flat, d0 - .08, d0, a + 1, bb - 1, .3, 2.8, '#5a7aa0'); c.sign(sm - 5, sm + 5, d0 - .05, 3.4, 5.9, 2);
     const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
-    for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2, cx = c.X(2.6); B.flat.at(cx, 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)); }
+    for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2, cx = c.X(2.6); B.flat.at(cx, 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
     for (let k = 0; k <= n; k++) c.bx(B.decal, 5.0, 5.3, s0 + 2.5 + k * 5.8 - .06, s0 + 2.5 + k * 5.8 + .06, .02, .02, '#f5f3f8', { sides: false });
+  }
+  mall(c, s0, s1, seed) {
+    const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 14, d1 = d0 + 12.8;
+    c.bx(B.decal, .2, 13.5, s0 + .3, s1 - .3, .013, .013, '#6c6877', { sides: false });
+    const w = snap2(a, bb); c.bx(B.tex, d0, d1, w.a, w.b, 0, 12.8, '#ffe3ef', { uv: c.uv(seed), top: '#bdb6c8' });
+    c.bx(B.flat, d0 - .08, d0, a + 2, bb - 2, .3, 3.2, '#5a7aa0'); c.sign(sm - 8, sm + 8, d0 - .05, 7, 11, 8);
+    const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
+    for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2; B.flat.at(c.X(2.6), 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
+    B.flat.at(0, 0, 0, 0);
   }
   church(c, s0, s1, seed) {
     const B = c.B, sm = (s0 + s1) / 2, w = snap(s1 - s0 - 3.5), a = sm - w / 2, bb = sm + w / 2, d0 = 7.5, d1 = d0 + snap(13);

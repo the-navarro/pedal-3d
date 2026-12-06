@@ -21,3 +21,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .chips button{flex:none;border:0;border-radius:16px;padding:8px 12px;background:#f3e6fa;color:#5b2a62;font-weight:800;font-size:14px;cursor:pointer}
 .chips button.on{background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff}
 @media (max-width:480px){.bar{gap:3px;padding:5px}.bar button{width:36px;height:36px;font-size:16px}.bar b{min-width:58px;font-size:13px}}
+.route-bar{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 54px);max-width:min(300px,calc(100vw - 20px));background:rgba(40,20,50,.62);color:#fff;font-weight:800;font-size:12px;line-height:1.35;padding:6px 10px;border-radius:12px;pointer-events:none}.route-bar[hidden]{display:none}.route-bar small{font-weight:700;opacity:.85}
