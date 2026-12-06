@@ -50,11 +50,11 @@ export function signUV(k) {
 }
 
 /** Rua em corte transversal (x de -12 a 12) repetida a cada 8 m. */
-export function roadTex(aniso) {
+export function roadTex(aniso, side = '#d9d3df') {
   const W = 1024, H = 256, c = cv(W, H), x = c.getContext('2d');
   const X = m => (m + 12) / 24 * W;
   x.fillStyle = '#a9b8a0'; x.fillRect(0, 0, W, H);                       // terreno
-  x.fillStyle = '#d9d3df'; x.fillRect(X(3.3), 0, X(7.0) - X(3.3), H); x.fillRect(X(-9.0), 0, X(-5.5) - X(-9.0), H); // calçadas
+  x.fillStyle = side; x.fillRect(X(3.3), 0, X(7.0) - X(3.3), H); x.fillRect(X(-9.0), 0, X(-5.5) - X(-9.0), H); // calçadas
   x.fillStyle = '#c9c2d0'; for (let k = 0; k < 4; k++) { x.fillRect(X(3.3), k * 64, X(7.0) - X(3.3), 2); x.fillRect(X(-9.0), k * 64, X(-5.5) - X(-9.0), 2); }
   x.fillStyle = '#5b5666'; x.fillRect(X(-5.5), 0, X(0.5) - X(-5.5), H);   // asfalto
   x.fillStyle = '#6fc79a'; x.fillRect(X(0.5), 0, X(3.3) - X(0.5), H);     // ciclofaixa

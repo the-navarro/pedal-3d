@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World, LN } from './world.js';
+import { World, LN, SCN } from './world.js';
 import { Traffic } from './traffic.js';
 import { setActorNight } from './actors.js';
 import { clamp } from './util.js';
@@ -10,6 +10,8 @@ const savePrefs = o => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(Ob
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const P = loadPrefs();
 
+const TOUR = ['beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'urban', 'night'];
+let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
 let view = Q.get('view') || P.view || 'first', night = Q.has('night') ? Q.get('night') === '1' : !!P.nightAll;
 let S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
 
@@ -22,6 +24,13 @@ const camera = new THREE.PerspectiveCamera(70, 1, .08, 520);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
 const traffic = new Traffic(scene, 1);
 
+function applyScene(id, announce = true) {
+  scene_id = id; const sc = SCN[id]; if (sc.forceNight) night = true; else if (id !== 'night' && P.nightAll === undefined && !Q.has('night')) night = false;
+  world.setScene(id, night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙';
+  const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town', cross: world.cross });
+  savePrefs({ scene: id }); document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
+  if (announce) banner(sc.emoji + ' ' + sc.name); S = Math.max(S, 0);
+}
 function applyNight() { world.setNight(night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙'; }
 function resize() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false);
@@ -41,6 +50,10 @@ $('b-slow').onclick = () => { speed = clamp(speed - 2, 4, 45); hud(); };
 $('b-fast').onclick = () => { speed = clamp(speed + 2, 4, 45); hud(); };
 $('b-view').onclick = () => { view = view === 'first' ? 'side' : 'first'; savePrefs({ view }); resize(); banner(view === 'first' ? '1ª pessoa 👁' : 'Vista lateral 🚲'); };
 $('b-night').onclick = () => { night = !night; savePrefs({ nightAll: night }); applyNight(); };
+$('b-next').onclick = () => { applyScene(TOUR[(TOUR.indexOf(scene_id) + 1) % TOUR.length]); settle(); };
+$('b-scene').onclick = () => $('chips').classList.toggle('show');
+document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { applyScene(b.dataset.s); $('chips').classList.remove('show'); settle(); });
+function settle() { world.update(S, T, camera.position, 99); } // constrói tudo ao redor antes de mostrar
 $('b-reset').onclick = () => { S = 0; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
 $('b-play').onclick = () => { playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
@@ -75,8 +88,8 @@ function frame(now) {
 frame.n = 0;
 
 // primeiro quadro: constrói tudo que está ao redor antes de mostrar
-applyNight(); $('b-play').textContent = playing ? '❚❚' : '▶';
+applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
 world.update(S, 0, new THREE.Vector3(0, 0, -S), 99);
 traffic.update(S, 0, 0, speed / 3.6); traffic.leader.state = 'gone'; traffic.leader.timer = 0;
-hud(); requestAnimationFrame(t => { last = t; frame(t); $('load').classList.add('off'); banner('Cidade 🏙️'); });
-window.__pedal = { get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };
+hud(); requestAnimationFrame(t => { last = t; frame(t); $('load').classList.add('off'); banner(SCN[scene_id].emoji + ' ' + SCN[scene_id].name); });
+window.__pedal = { applyScene, settle, get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };

@@ -15,3 +15,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f6efff;color:#5b2a62;font-weight:800;font-size:18px;transition:opacity .5s}
 .load.off{opacity:0;pointer-events:none}
 @media (max-height:430px){.bar button{width:36px;height:36px;font-size:16px}.bar{padding:4px 6px}.hud span{padding:4px 10px;font-size:13px}.banner{top:14%}}
+
+.chips{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px);display:none;gap:6px;overflow-x:auto;max-width:calc(100vw - 16px);padding:6px;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:22px;box-shadow:0 4px 18px rgba(91,42,98,.22);touch-action:pan-x}
+.chips.show{display:flex}
+.chips button{flex:none;border:0;border-radius:16px;padding:8px 12px;background:#f3e6fa;color:#5b2a62;font-weight:800;font-size:14px;cursor:pointer}
+.chips button.on{background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff}
+@media (max-width:480px){.bar{gap:3px;padding:5px}.bar button{width:36px;height:36px;font-size:16px}.bar b{min-width:58px;font-size:13px}}

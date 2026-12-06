@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MB, rnd, rnd2, mod } from './util.js';
 import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, WIN_TILE } from './tex.js';
 import { buildCar, CAR_COLORS } from './actors.js';
+import { natureBlock } from './nature.js';
 
 /** posições laterais (x) das faixas */
 export const LN = { user: 2.6, contra: 1.2, carSame: -1.0, carOpp: -4.0, curbR: 3.3 };
@@ -13,6 +14,16 @@ const ENV = {
   day: { top: '#79c4ff', bot: '#f6efff', hemiS: '#ffffff', hemiG: '#d9cde8', hemiI: 2.5, sun: '#fff4dc', sunI: 2.0, emi: 0, signEmi: 0, lamp: '#bdbcc6', ground: '#aab99f', sky: '#c3cfe9', disc: '#fff3b0', cloud: 1, fogN: 40, fogF: 190 },
   night: { top: '#0d0930', bot: '#3d2b78', hemiS: '#7d8cdc', hemiG: '#2e2458', hemiI: 1.25, sun: '#9fb0ff', sunI: .6, emi: 1.15, signEmi: .75, lamp: '#fff0a8', ground: '#2b2551', sky: '#3a2d7c', disc: '#f4f1ff', cloud: .2, fogN: 30, fogF: 170 }
 };
+export const SCN = {
+  beach:    { name: 'Praia', emoji: '🏖️', kind: 'beach', side: '#ecd9aa', day: { top: '#6fcfff', bot: '#ffeccb', ground: '#f3d9a0', disc: '#fff3b0' }, cars: .35, fogF: 200 },
+  field:    { name: 'Campo', emoji: '🌻', kind: 'field', side: '#d9d3df', day: { top: '#93d9ff', bot: '#fdf2ff', ground: '#8fd18a' }, cars: .3, fogF: 210 },
+  town:     { name: 'Cidadezinha', emoji: '🏡', kind: 'town', side: '#e2dccd', day: { top: '#93d9ff', bot: '#fff3df', ground: '#9ccf86' }, cars: .6, fogF: 190 },
+  forest:   { name: 'Floresta', emoji: '🌲', kind: 'forest', side: '#c7b9a0', day: { top: '#bfe3dc', bot: '#f1f7ee', ground: '#5f9e75', hemiI: 2.2 }, cars: .25, fogF: 150 },
+  mountain: { name: 'Montanhas', emoji: '🏔️', kind: 'mountain', side: '#d3ccdb', day: { top: '#7fc4ff', bot: '#eaf6ff', ground: '#9bc59a' }, cars: .3, fogF: 360 },
+  sunset:   { name: 'Pôr do sol', emoji: '🌅', kind: 'desert', side: '#e0b497', day: { top: '#4b2a7a', bot: '#ff9a6b', ground: '#d9895f', disc: '#ffd27a', discY: 32, hemiS: '#ffd2b4', hemiG: '#8a5a7a', hemiI: 2.2, sun: '#ff9a5a', sunI: 1.5 }, cars: .3, fogF: 220 },
+  urban:    { name: 'Cidade', emoji: '🏙️', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190 },
+  night:    { name: 'Noite', emoji: '🌃', kind: 'city', side: '#d9d3df', day: {}, cars: 1, fogF: 190, forceNight: true }
+};
 const WALLS = ['#ffd6e0', '#ffe9c7', '#d9ecff', '#e6dcff', '#d6f2e0', '#fff3b8', '#ffe0d0', '#f2e6f7', '#dfeff0', '#fde2f0'];
 const COOL = ['#d9e4f5', '#e6dcff', '#dfeff0', '#f2e6f7', '#ffe9c7', '#e9e4f0'];
 const ROOFS = ['#d98d78', '#9c8fb0', '#8aa0c4', '#b98c7a', '#7f9a88', '#a89cc0'];
@@ -21,7 +32,7 @@ const LEAF = ['#8fd19a', '#7cc78f', '#a5dba0', '#6fb98a', '#98d6a8'];
 
 export class World {
   constructor(scene, aniso = 4) {
-    this.scene = scene; this.blocks = new Map(); this.night = null;
+    this.scene = scene; this.blocks = new Map(); this.night = false; this.scn = SCN.urban; this.aniso = aniso; this.roadTexes = {};
     const win = windowTex(aniso); this.signTex = signAtlas(aniso);
     this.mTex = new THREE.MeshLambertMaterial({ map: win.map, emissiveMap: win.emi, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true });
     this.mFlat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -29,8 +40,9 @@ export class World {
     this.mGlow = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.mSign = new THREE.MeshLambertMaterial({ map: this.signTex, emissiveMap: this.signTex, emissive: 0xffffff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mPool = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,230,160,.4)', 'rgba(255,236,170,0)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    const rt = roadTex(aniso); rt.repeat.set(1, 30);
-    this.road = new THREE.Mesh(new THREE.PlaneGeometry(24, 240).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: rt }));
+    this.road = new THREE.Mesh(new THREE.PlaneGeometry(24, 240).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.roadFor(SCN.urban) }));
+    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 1400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fb2e6' })); this.sea.visible = false; this.sea.position.y = -.02;
+    this.foam = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 })); this.foam.position.y = -.01; this.foam.visible = false; scene.add(this.sea, this.foam);
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#aab99f' }));
     this.ground.position.y = -.04; scene.add(this.road, this.ground);
     this.hemi = new THREE.HemisphereLight('#fff', '#ccc', 2.5); this.sun = new THREE.DirectionalLight('#fff', 2);
@@ -49,51 +61,69 @@ export class World {
     this.clouds = new THREE.Group(); this.cloudMat = new THREE.MeshBasicMaterial({ color: '#fff', fog: false, transparent: true, opacity: .92 });
     for (let i = 0; i < 9; i++) {
       const b = new MB(); const n = 3 + Math.floor(rnd(i) * 3);
-      for (let k = 0; k < n; k++) b.ball(k * 14 - n * 7 + rnd(i * 5 + k) * 6, rnd(i * 9 + k) * 4, rnd(k + i) * 5, 12 + rnd(i * 2 + k) * 6, '#ffffff', 6 + rnd(k) * 3, 8, 0);
+      for (let k = 0; k < n; k++) b.ball(k * 14 - n * 7 + rnd(i * 5 + k) * 6, rnd(i * 9 + k) * 4, rnd(k + i) * 5, 12 + rnd(i * 2 + k) * 6, '#ffffff', 6 + rnd(k) * 3, 8, 1);
       const m = new THREE.Mesh(b.build(), this.cloudMat); m.userData.base = (i / 9) * 700 - 350; m.position.set(0, 90 + rnd(i * 7) * 50, -230 - rnd(i * 4) * 120); this.clouds.add(m);
     }
     this.sky.add(this.clouds);
-    this.setNight(false);
+    this.setScene('urban', false);
   }
+  roadFor(sc) {
+    if (!this.roadTexes[sc.side]) { const t = roadTex(this.aniso, sc.side); t.repeat.set(1, 30); this.roadTexes[sc.side] = t; }
+    return this.roadTexes[sc.side];
+  }
+  /** troca de cenário (limpa os blocos; a cena se reconstrói ao redor) */
+  setScene(id, night) {
+    this.scn = SCN[id]; this.road.material.map = this.roadFor(this.scn); this.road.material.needsUpdate = true;
+    this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear();
+    const k = this.scn.kind; this.sea.visible = this.foam.visible = k === 'beach';
+    this.cross = k === 'city' || k === 'town'; this.skyMat.visible = k === 'city';
+    this.night = null; this.setNight(night); // reaplica o ambiente
+  }
+  range(i) { return this.cross ? [crossC(i - 1) + GAP, crossC(i) - GAP] : [i * 120, i * 120 + 120]; }
+  get ahead() { return this.scn.fogF + 30; }
 
   setNight(n) {
-    if (this.night === n) return; this.night = n; const E = n ? ENV.night : ENV.day;
-    this.scene.background = n ? this.skyN : this.skyD; this.scene.fog.color.set(E.bot); this.scene.fog.near = E.fogN; this.scene.fog.far = E.fogF;
+    if (this.night === n && n !== null && this._envScn === this.scn) return; this.night = n; this._envScn = this.scn;
+    const g0 = new THREE.Color(this.scn.day.ground || '#aab99f'), E = n ? Object.assign({}, ENV.night, { ground: '#' + g0.multiplyScalar(.2).getHexString(), fogF: Math.min(this.scn.fogF, 200) }) : Object.assign({}, ENV.day, this.scn.day, { fogF: this.scn.fogF });
+    if (n && this.scn.kind !== 'city') E.bot = '#3d2b78';
+    const sk = this.skyFor(E); this.scene.background = sk;
+    this.sun.position.set(-30, 60, -20); this.disc.position.y = n ? 95 : (this.scn.day.discY || 95); this.sea.material.color.set(n ? '#1d2a66' : '#4fb2e6');
+    this.scene.fog.color.set(E.bot); this.scene.fog.near = E.fogN; this.scene.fog.far = E.fogF;
     this.hemi.color.set(E.hemiS); this.hemi.groundColor.set(E.hemiG); this.hemi.intensity = E.hemiI; this.sun.color.set(E.sun); this.sun.intensity = E.sunI;
     this.mTex.emissiveIntensity = E.emi; this.mSign.emissiveIntensity = E.signEmi; this.mGlow.color.set(E.lamp); this.ground.material.color.set(E.ground);
     this.skyMat.color.set(E.sky); this.skyMat.map = n ? this.skyNight : this.skyDay; this.skyMat.needsUpdate = true;
-    this.disc.material.color.set(E.disc); this.stars.visible = n; this.cloudMat.opacity = n ? .18 : .92; this.cloudMat.color.set(n ? '#7a68c8' : '#ffffff');
+    this.disc.material.color.set(E.disc || (n ? '#f4f1ff' : '#fff3b0')); this.stars.visible = n; this.cloudMat.opacity = n ? .18 : .92; this.cloudMat.color.set(n ? '#7a68c8' : '#ffffff');
     this.mPool.opacity = n ? 1 : 0; this.mPool.visible = n; this.blocks.forEach(b => b.pools && (b.pools.visible = n));
   }
 
+  skyFor(E) { const k = E.top + E.bot; this._sk = this._sk || {}; return this._sk[k] || (this._sk[k] = skyTex(E.top, E.bot)); }
   update(S, t, cam, budget = 1) {
     const sn = Math.floor(S / 8) * 8;
     this.road.position.set(0, 0, -(sn + 100));
-    this.ground.position.x = 0; this.ground.position.z = cam.z;
+    this.ground.position.x = 0; this.ground.position.z = cam.z; this.sea.position.set(-30 - 350, -.02, cam.z); this.foam.position.set(-31, -.01, cam.z);
     this.sky.position.set(cam.x, 0, cam.z);
     this.clouds.children.forEach(c => { c.position.x = mod(c.userData.base + t * 1.5 + 350, 700) - 350; });
     // blocos necessários
-    const need = new Set(); const i0 = Math.floor((S - 80) / 120) - 1, i1 = Math.floor((S + 230) / 120) + 1;
-    for (let i = i0; i <= i1; i++) {
-      const a = crossC(i - 1) + GAP, b = crossC(i) - GAP;
-      if (b > S - 60 && a < S + 215) need.add(i);
-    }
+    const need = new Set(), ah = this.ahead, i0 = Math.floor((S - 80) / 120) - 1, i1 = Math.floor((S + ah + 20) / 120) + 1;
+    for (let i = i0; i <= i1; i++) { const [a, b] = this.range(i); if (b > S - 60 && a < S + ah) need.add(i); }
     let built = 0;
     for (const i of need) if (!this.blocks.has(i) && built < budget) { this.blocks.set(i, this.buildBlock(i)); built++; }
     for (const [i, b] of this.blocks) if (!need.has(i) && !(this.blocks.size <= need.size)) { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(i); }
     return built;
   }
   ready(S) { // todos os blocos próximos já existem?
-    for (let i = Math.floor((S - 80) / 120) - 1; i <= Math.floor((S + 230) / 120) + 1; i++) {
-      const a = crossC(i - 1) + GAP, b = crossC(i) - GAP; if (b > S - 60 && a < S + 215 && !this.blocks.has(i)) return false;
+    for (let i = Math.floor((S - 80) / 120) - 1; i <= Math.floor((S + this.ahead + 20) / 120) + 1; i++) {
+      const [a, b] = this.range(i); if (b > S - 60 && a < S + this.ahead && !this.blocks.has(i)) return false;
     } return true;
   }
 
   buildBlock(i) {
-    const a = crossC(i - 1) + GAP, b = crossC(i) - GAP;
+    const [a, b] = this.range(i), kind = this.scn.kind;
     const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true) };
-    [1, -1].forEach(sg => { const c = this.ctx(B, sg, i); this.lots(c, a, b); this.back(c, a, b); this.furniture(c, a, b); });
-    this.crossing(B, crossC(i), i);
+    if (this.cross) {
+      [1, -1].forEach(sg => { const c = this.ctx(B, sg, i); this.lots(c, a, b); if (kind === 'city') this.back(c, a, b); this.furniture(c, a, b); });
+      this.crossing(B, crossC(i), i);
+    } else natureBlock(B, kind, i, a, b);
     const g = new THREE.Group();
     const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; g.add(m); if (name) g[name] = m; return m; };
     add(B.tex, this.mTex); add(B.flat, this.mFlat); add(B.decal, this.mDecal); add(B.glow, this.mGlow); add(B.sign, this.mSign); add(B.pool, this.mPool, 'pools');
@@ -117,7 +147,8 @@ export class World {
     const { sgn, bi } = c, seedB = bi * 101 + (sgn > 0 ? 1 : 2);
     const plan = []; let s = a, k = 0;
     while (s < b - 1) {
-      const r = rnd2(seedB, k++); let type, len;
+      let r = rnd2(seedB, k++); let type, len; const town = this.scn.kind === 'town';
+      if (town) r = r < .6 ? r * .56 : r < .84 ? .56 + (r - .6) * .8 : ((r - .84) / .16 < .3 ? .78 : (r - .84) / .16 < .7 ? .88 : .92);
       if (r < .34) { type = 'house'; len = 13 + rnd2(seedB, k * 3) * 6; }
       else if (r < .56) { type = 'apt'; len = 15 + rnd2(seedB, k * 3) * 9; }
       else if (r < .76) { type = 'shop'; len = 10 + rnd2(seedB, k * 3) * 6; }
