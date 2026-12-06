@@ -53,10 +53,18 @@ export class Garage {
     }
     return false;
   }
-  /** câmera de cena: da rua olhando para a garagem */
-  cam(camera) {
+  /** câmera: 'first' = pelos olhos dela; senão, da rua olhando para a garagem */
+  cam(camera, view) {
     if (window.__gcam) { window.__gcam(camera); return; }
-    const me = this.tr.me.group; const tx = this.phase === 'leaving' ? me.position.x : BX - .5, tz = this.phase === 'leaving' ? me.position.z : BZ;
-    camera.position.set(.4, 2.1, BZ + 4.2); camera.lookAt(tx + 1.2, 1.0, tz - .4);
+    const me = this.tr.me.group, ph = this.phase;
+    if (view !== 'first') {
+      const tx = ph === 'leaving' ? me.position.x : BX - .5, tz = ph === 'leaving' ? me.position.z : BZ;
+      camera.position.set(.4, 2.1, BZ + 4.2); camera.lookAt(tx + 1.2, 1.0, tz - .4); return;
+    }
+    const eye = this.tr.me.group.userData.eye;
+    if (ph === 'opening') { camera.position.set(12.9, 1.6, BZ + .3); camera.lookAt(7.2, 1.3, BZ); }
+    else if (ph === 'walking') { const p = this.lady.position; camera.position.set(p.x, 1.52, p.z); camera.lookAt(BX - 1.5, .9, BZ); }
+    else if (ph === 'mounting') { const u = clamp(this.t / 1.1, 0, 1), p = this.lady.position; camera.position.set(p.x + (BX - p.x) * u, 1.52 + (eye[1] - 1.52) * u, p.z + (BZ - p.z) * u); camera.lookAt(BX - 4, 1.2, BZ); }
+    else { me.updateMatrixWorld(true); const e = new THREE.Vector3(eye[0], eye[1], eye[2]).applyMatrix4(me.matrixWorld), th = me.rotation.y; camera.position.copy(e); camera.lookAt(e.x + Math.sin(th) * 5, e.y - .6, e.z + Math.cos(th) * 5); }
   }
 }

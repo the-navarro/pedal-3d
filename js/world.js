@@ -274,6 +274,21 @@ export class World {
     c.bx(F, .28, 6.6, g0 - .3, g0, 0, 2.7, '#e9e4f0'); c.bx(F, .28, 6.6, g1, g1 + .3, 0, 2.7, '#e9e4f0'); c.bx(F, 0, 6.6, g0 - .3, g1 + .3, 2.7, 2.95, '#cfc8da');
     c.bx(B.decal, .28, 6.6, g0, g1, .015, .015, '#8a8494', { sides: false });
     c.bx(B.decal, .3, 6.5, s0 + .4, g0 - .4, .014, .014, '#a8d99b', { sides: false }); c.bx(B.decal, .3, 6.5, g1 + .4, s1 - .4, .014, .014, '#a8d99b', { sides: false });
+    // ---- decoração interna da garagem ----
+    const L0 = g0 + .02, L1 = g1 - .02, wood = '#c9a47c', dark = '#5d5868';
+    c.bx(B.decal, 1.2, 6.5, g0 + .3, g1 - .3, .02, .02, '#c9b2f2', { sides: false });                                   // tapete lilás
+    c.bx(F, 2.2, 5.6, L0, L0 + .42, 1.15, 1.22, wood); c.bx(F, 2.2, 5.6, L0, L0 + .42, 1.75, 1.82, wood); c.bx(F, 2.2, 2.3, L0, L0 + .42, 0, 1.82, wood); c.bx(F, 5.5, 5.6, L0, L0 + .42, 0, 1.82, wood); // estante
+    [['#ec7fbf', 2.5], ['#7ac0f0', 3.2], ['#ffcf5a', 4.0], ['#8fd6a6', 4.7]].forEach(([col, d]) => { c.bx(F, d, d + .55, L0 + .04, L0 + .38, 1.22, 1.62, col); c.bx(F, d + .05, d + .5, L0 + .04, L0 + .36, 1.82, 2.1, col === '#ec7fbf' ? '#b79cff' : '#ec7fbf'); });
+    c.bx(F, 2.4, 3.0, L0, L0 + .5, 0, .6, '#7ac0f0'); c.bx(F, 3.1, 3.7, L0, L0 + .5, 0, .4, '#ffcf5a');                       // caixas no chão
+    c.bx(F, 5.45, 5.95, L1 - .2, L1, 0, .9, '#a98462'); c.bx(F, 5.2, 6.2, L1 - .5, L1, .9, 1.0, wood);                          // bancada (lado direito)
+    c.bx(F, 2.0, 6.5, L1 - .02, L1, 1.3, 2.3, '#e9d9b8');                                                                      // painel de ferramentas
+    [[2.6, 1.9], [3.2, 2.0], [3.8, 1.85], [4.4, 2.0], [5.0, 1.9]].forEach(([d, y], k) => { c.bx(F, d, d + .12, L1 - .1, L1 - .02, y - .3, y + .1, ['#ec7fbf', '#7ac0f0', '#ffcf5a', '#8fd6a6', '#b79cff'][k]); });
+    F.tube([c.X(4.6), 0, -(L1 - .25)], [c.X(5.2), 1.15, -(L1 - .05)], .03, '#f06aac', .03, 5);                                 // bomba de ar encostada
+    c.bx(F, 6.45, 6.6, g0 + .3, g1 - .3, 1.0, 2.1, '#fff7e8'); c.bx(F, 6.4, 6.46, g0 + .4, g1 - .4, 1.2, 1.9, '#ffd1e6');       // quadro/pôster no fundo
+    F.ball(c.X(6.2), 1.0, -(g1 - .5), .22, '#6fb98a', .3, .22, 1); F.tube([c.X(6.2), 0, -(g1 - .5)], [c.X(6.2), .55, -(g1 - .5)], .13, '#d98d78', .15, 7); // vaso de planta
+    [[3.9, '#ffffff'], [4.1, '#ff8fc6']].forEach(([d, col]) => { F.tube([c.X(d), 1.9, -L0 - .1], [c.X(d), 1.6, -L0 - .1], .02, '#5d5868', .02, 4); F.ball(c.X(d), 1.52, -L0 - .12, .13, col, .09, .13, 1); }); // capacetes no gancho
+    B.glow.box(c.X(3.2) - .5, 2.55, -(g0 + g1) / 2 - .06, c.X(3.2) + .5, 2.62, -(g0 + g1) / 2 + .06, '#ffffff');                // lâmpada de teto
+    B.pool.quad([c.X(3.2) - 2.2, .03, -(g0 + g1) / 2 + 2.2], [c.X(3.2) + 2.2, .03, -(g0 + g1) / 2 + 2.2], [c.X(3.2) + 2.2, .03, -(g0 + g1) / 2 - 2.2], [c.X(3.2) - 2.2, .03, -(g0 + g1) / 2 - 2.2], '#fff', [[0, 0], [1, 0], [1, 1], [0, 1]]);
     c.bx(B.tex, 6.6, 6.6 + 9.6, s0 + 1.6, s1 - 1.6, 0, 6.4, wc, { uv: c.uv(777), top: wc });
     const x0 = c.X(6.45), x1 = c.X(6.6 + 9.75); F.gableX(Math.min(x0, x1), Math.max(x0, x1), -(s1 - 1.4), -(s0 + 1.4), 6.4, 2.6, '#d98d78', wc);
     c.bx(F, 6.1, 6.6, 7.5, 9.1, 0, 2.2, '#8a6a9a'); // porta da casa

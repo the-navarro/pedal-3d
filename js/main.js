@@ -133,7 +133,7 @@ function frame(now) {
     T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T); Game.update(0, S, 0);
     if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; }
     else $('b-play').textContent = garage.ready ? '▶ Sair' : '⏳';
-    if (phase === 'garage') garage.cam(camera); else placeCamera(T);
+    if (phase === 'garage') garage.cam(camera, view); else placeCamera(T);
     world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
   }
   if (speed > Game.maxKmh()) { speed = Game.maxKmh(); }
