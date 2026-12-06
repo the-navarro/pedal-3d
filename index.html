@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f3d9ee">
+<title>Pedal 3D 🚲</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="hud">
+  <span class="hc" id="hud-clock">00:00</span>
+  <span><small>Rota virtual</small><br><b id="hud-km">0,00 km</b></span>
+  <span id="hud-bpm">💓 --</span>
+</div>
+<div class="banner" id="banner">Cidade 🏙️</div>
+<div class="bar" id="bar">
+  <button id="b-slow" aria-label="Mais devagar">−</button>
+  <b id="b-speed">18 km/h</b>
+  <button id="b-fast" aria-label="Mais rápido">+</button>
+  <button id="b-view" aria-label="Trocar visão" title="1ª pessoa / ver você pedalando">👁</button>
+  <button id="b-night" aria-label="Dia ou noite" title="Dia / noite">🌙</button>
+  <button id="b-reset" aria-label="Reiniciar" title="Reiniciar">↺</button>
+  <button id="b-play" aria-label="Pausar">❚❚</button>
+</div>
+<div class="load" id="load">Carregando a cidade… 🚲</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
