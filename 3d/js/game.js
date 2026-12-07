@@ -180,7 +180,7 @@ export const Game = {
   },
   /* ----- laço do jogo ----- */
   update(dt, S, vNow) {
-    this.energy = Math.max(0, this.energy - vNow * dt * .0042);
+    this.energy = Math.max(0, this.energy - Math.abs(vNow) * dt * .0042);
     if (Object.keys(this.online).length && !this.order && this.offers.length < 4 && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) { this.makeOffer(); this.offerT = 7 + Math.random() * 8; } }
     if (this.offers.length) { let ch = false; this.offers.forEach(f => f.life -= dt); const n0 = this.offers.length; this.offers = this.offers.filter(f => f.life > 0); if (this.offers.length !== n0) this.renderOffers(); }
     const o = this.order;

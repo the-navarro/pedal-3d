@@ -732,6 +732,7 @@
                 <button type="button" onclick="cineSpeed(-1)" aria-label="Mais devagar">−</button>
                 <b id="cine-speed">18 km/h</b>
                 <button type="button" onclick="cineSpeed(1)" aria-label="Mais rápido">+</button>
+                <button type="button" id="cine-rev" onclick="toggleReverse()" aria-label="Ré" title="Ré">⏪</button>
                 <button type="button" onclick="toggleView()" aria-label="Trocar visão" title="1ª pessoa / ver você pedalando">👁</button>
                 <button type="button" onclick="nextScene()" aria-label="Próximo cenário">⏭</button>
                 <button type="button" onclick="toggleLandscape()" aria-label="Girar">⟳</button>
@@ -774,6 +775,7 @@
               <button class="chip" type="button" data-tog="route">🗺️ Rota SP</button>
               <button class="chip" type="button" data-tog="night">🌙 Noturno</button>
               <button class="chip" type="button" data-tog="panel">📟 Painel</button>
+              <button class="chip" type="button" data-tog="rev">⏪ Ré</button>
               <button class="chip" type="button" data-tog="game">🎮 Jogo completo</button>
             </div>
             <div class="row">
@@ -2064,7 +2066,10 @@
   function sceneActive(){return T.sceneOn&&$('train').classList.contains('show')&&!document.hidden}
   function tourMs(){return (Number(P.tourMin)||4)*60000}
 
+  let reverse=false;
+  function toggleReverse(){reverse=!reverse;applyTrainViews();const c=$('cine-rev');if(c)c.style.background=reverse?'#e879b9':'';toast(reverse?'⏪ Ré engatada (4 km/h para trás)':'Ré desligada')}
   function effSpeed(){
+    if(reverse)return -4;
     if(P.src==='panel'){
       const d=parseFloat($('t-dist').value)||0,el=elapsedMs();
       if(d>0&&el>5000)return Math.min(60,d/(el/3600000));
@@ -2086,7 +2091,7 @@
     document.querySelectorAll('#scene-chips .chip').forEach(c=>c.classList.toggle('active',!P.route&&c.dataset.scene===curScene));
     document.querySelectorAll('#scene-toggles .chip').forEach(c=>{
       const k=c.dataset.tog;
-      c.classList.toggle('active',k==='first'?P.view==='first':k==='tour'?!!P.tour:k==='route'?!!P.route:k==='panel'?P.src==='panel':k==='night'?!!P.nightAll:false);
+      c.classList.toggle('active',k==='rev'?reverse:k==='first'?P.view==='first':k==='tour'?!!P.tour:k==='route'?!!P.route:k==='panel'?P.src==='panel':k==='night'?!!P.nightAll:false);
     });
     $('route-bar').hidden=!P.route;
     $('view-scene').classList.toggle('cinema',cine);
@@ -2197,7 +2202,7 @@
   function advance(dt){
     if(!T.running)return;
     const v=effSpeed();
-    T.vdist+=(v*1000/3600)*dt;
+    T.vdist=Math.max(0,T.vdist+(v*1000/3600)*dt);
     if(P.src==='panel'){
       const d=parseFloat($('t-dist').value)||0;
       if(d>0)T.vdist+=(d*1000-T.vdist)*Math.min(1,dt*.4);
@@ -3829,7 +3834,7 @@
     });
     $('scene-toggles').addEventListener('click',e=>{
       const b=e.target.closest('.chip');if(!b)return;
-      if(b.dataset.tog==='next')nextScene();else if(b.dataset.tog==='game')toggleCinema();else togglePref(b.dataset.tog);
+      if(b.dataset.tog==='next')nextScene();else if(b.dataset.tog==='game')toggleCinema();else if(b.dataset.tog==='rev')toggleReverse();else togglePref(b.dataset.tog);
     });
     $('scene-speed').addEventListener('input',e=>{
       T.sim=Number(e.target.value)||0;
