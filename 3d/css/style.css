@@ -64,3 +64,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .embed #bar{display:flex!important;background:none;box-shadow:none}.embed #bar>*:not(#b-act){display:none!important}
 
 #poi{position:fixed;left:8px;bottom:64px;z-index:6;background:#000a;color:#fff;font:800 12px system-ui;padding:5px 10px;border-radius:99px;pointer-events:none;max-width:70vw}#poi:empty{display:none}
+#mirror,#mirror-lbl{display:none!important}
+.embed #bar{position:fixed;bottom:12px}.embed.ui #bar{bottom:86px}
+#poi{bottom:auto!important;top:104px!important}
