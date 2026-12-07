@@ -108,7 +108,7 @@ export const Game = {
     const k = ks[rint(0, ks.length - 1)], a = APPS[k], S = this.ctx.S(), dp = rint(180, 480), km = rint(5, 14) / 10 + Math.random() * .6;
     const sDrop = S + dp + km * 1000 * .55 + 120, scn = this.ctx.scene();
     const st = scn === 'route' ? streetAt(sDrop).cur : pickR(STREETS);
-    this.offers.push({ id: ++this.offerSeq, app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 1.6 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop, life: 60 });
+    this.offers.push({ id: ++this.offerSeq, app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 3.2 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop, life: 60 });
     if (this.offers.length > 4) this.offers.shift();
     this.renderOffers(); this.ctx.banner('📦 Nova oferta: ' + a.name);
   },

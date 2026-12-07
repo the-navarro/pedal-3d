@@ -86,7 +86,7 @@ export function natureBlock(B, kind, i, a, b) {
       for (let s = a + 2, k = 120; s < b; s += 17 + rr(k) * 7, k++) prop.tree(F, sg > 0 ? 4 : -5.9, -s, 4.5, rr(k + 1));
     } else if (kind === 'mountain') {
       for (let s = a + 1, k = 0; s < b; s += 5 + rr(k) * 5, k++) { const x = sg * (9 + rr(k + 1) * 22); prop.pine(F, x, -s, 6 + rr(k + 2) * 6, rr(k + 3)); }
-      for (let s = a, k = 40; s < b + 30; s += 38 + rr(k) * 30, k++) { const x = sg * (70 + rr(k) * 140), rad = 38 + rr(k + 1) * 45, h = 55 + rr(k + 2) * 110; prop.mountain(F, x, -s, rad, h, h > 90); }
+      for (let s = a, k = 40; s < b + 30; s += 38 + rr(k) * 30, k++) { const rad = 38 + rr(k + 1) * 45, x = sg * (rad + 26 + rr(k) * 110), h = 55 + rr(k + 2) * 110; prop.mountain(F, x, -s, rad, h, h > 90); }
       for (let s = a + 3, k = 90; s < b; s += 20 + rr(k) * 14, k++) prop.rock(F, sg * (8.5 + rr(k) * 8), -s, .6 + rr(k + 1) * .8, '#9a96a8');
     } else if (kind === 'desert') {
       for (let s = a + 2, k = 0; s < b; s += 7 + rr(k) * 8, k++) prop.cactus(F, sg * (8.5 + rr(k + 1) * 24), -s, 2 + rr(k + 2) * 2.2, rr(k + 3));

@@ -98,9 +98,9 @@ export class Traffic {
   rules(S, prevS, T) {
     const ev = []; if (!this.cross || this.cool > 0) return ev;
     for (const L of this.lines(S, T)) {
-      const lp = L.c - STOP; if (prevS < lp && S >= lp && L.st.car === 'r') ev.push({ t: 'red', fine: 90 });
+      const lp = L.c - STOP; if (prevS < lp && S >= lp && L.st.car === 'r') ev.push({ t: 'red', fine: 15 });
     }
-    for (const c of this.crossers(S, T)) if (Math.abs(c.x - LN.user) < 1 && Math.abs(c.s - S) < 1.1) { ev.push({ t: 'hit', fine: 400 }); c.hit = true; break; }
+    for (const c of this.crossers(S, T)) if (Math.abs(c.x - LN.user) < 1 && Math.abs(c.s - S) < 1.1) { ev.push({ t: 'hit', fine: 40 }); c.hit = true; break; }
     if (ev.length) this.cool = 4;
     return ev;
   }

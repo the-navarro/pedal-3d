@@ -1,6 +1,6 @@
 /** Progresso salvo: dinheiro, itens, equipamento. */
 const KEY = 'lary_game_v1';
-const def = { money: 50, owned: [], equip: {}, delivered: 0, earned: 0, fines: 0 };
+const def = { money: 100, owned: [], equip: {}, delivered: 0, earned: 0, fines: 0 };
 export const G = Object.assign({}, def, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
 let listeners = [];
 export const onChange = f => listeners.push(f);

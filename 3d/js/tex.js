@@ -57,9 +57,9 @@ export function roadTex(aniso, side = '#d9d3df') {
   x.fillStyle = side; x.fillRect(X(3.3), 0, X(7.0) - X(3.3), H); x.fillRect(X(-9.0), 0, X(-5.5) - X(-9.0), H); // calçadas
   x.fillStyle = '#c9c2d0'; for (let k = 0; k < 4; k++) { x.fillRect(X(3.3), k * 64, X(7.0) - X(3.3), 2); x.fillRect(X(-9.0), k * 64, X(-5.5) - X(-9.0), 2); }
   x.fillStyle = '#5b5666'; x.fillRect(X(-5.5), 0, X(0.5) - X(-5.5), H);   // asfalto
-  x.fillStyle = '#cf4a52'; x.fillRect(X(0.5), 0, X(3.3) - X(0.5), H);     // ciclofaixa
+  x.fillStyle = '#b5484c'; x.fillRect(X(0.5), 0, X(3.3) - X(0.5), H);     // ciclofaixa
   x.fillStyle = '#f3f1f6'; x.fillRect(X(3.3) - 4, 0, 5, H); x.fillRect(X(-5.5) - 1, 0, 5, H); // meio-fio
-  x.fillStyle = '#ffffff'; x.fillRect(X(0.5) - 2, 0, 5, H);                // borda ciclofaixa
+  x.fillStyle = '#f2c230'; x.fillRect(X(0.5) - 2, 0, 5, H); x.fillRect(X(3.3) - 9, 0, 5, H); // bordas amarelas da ciclofaixa
   for (let k = 0; k < 2; k++) x.fillRect(X(1.9) - 2, k * 128, 5, 64);      // tracejado entre as duas faixas
   x.fillStyle = '#ffd24a'; x.fillRect(X(-2.5) - 7, 0, 4, H); x.fillRect(X(-2.5) + 3, 0, 4, H); // faixa dupla
   const t = mk(c, { repeat: true, aniso }); return t;

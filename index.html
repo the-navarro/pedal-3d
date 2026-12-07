@@ -1110,9 +1110,22 @@
 (function(){
   const K='pedal_api_v1',DEFAULT_URL='https://script.google.com/macros/s/AKfycbwWKqxxqsFwW4bvSzJ7xrCBZotQOMry-mNulz7DNU4rmEZWfwRklfJ1zAjAqmVCd34xow/exec';let cfg={};try{cfg=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
   cfg.url=cfg.url||DEFAULT_URL;cfg.token=cfg.token||'';
+  function jsonp(action,data){
+    return new Promise(function(res,rej){
+      const cb='__cb'+Date.now()+Math.floor(Math.random()*1e4),sc=document.createElement('script');
+      const t=setTimeout(function(){cleanup();rej(new Error('Tempo esgotado ao falar com a planilha.'))},25000);
+      function cleanup(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}sc.remove()}
+      window[cb]=function(r){cleanup();r&&r.ok?res(r.data):rej(new Error((r&&r.error)||'Erro na API'))};
+      sc.onerror=function(){cleanup();rej(new Error('Não consegui carregar os dados da planilha.'))};
+      sc.src=cfg.url+'?action='+encodeURIComponent(action)+'&token='+encodeURIComponent(cfg.token||'')+'&data='+encodeURIComponent(JSON.stringify(data||{}))+'&callback='+cb;
+      document.head.appendChild(sc);
+    });
+  }
+  window.__jsonp=jsonp;
   function call(action,data){
     return fetch(cfg.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,token:cfg.token,data:data||{}})})
-      .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Erro na API');return j.data});
+      .then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'Erro na API');return j.data})
+      .catch(function(e){if(e instanceof TypeError)return jsonp(action,data);throw e}); // bloqueio de CORS/rede: tenta por JSONP
   }
   function runner(ok,fail){
     return new Proxy({},{get:function(_,name){
@@ -1145,6 +1158,7 @@
       const log=t=>{o.textContent+=t+'\n'};
       try{const r=await fetch(u+'?action=getSaudeData',{redirect:'follow'});const t=await r.text();log('GET: HTTP '+r.status+' · '+t.slice(0,80))}catch(e){log('GET falhou: '+e.name+' · '+e.message)}
       try{const r=await fetch(u,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'getSaudeData',data:{}})});const t=await r.text();log('POST: HTTP '+r.status+' · '+t.slice(0,80))}catch(e){log('POST falhou: '+e.name+' · '+e.message)}
+      try{const r=await window.__jsonp('getSaudeData',{});log('JSONP: ok ('+((r&&r.peso&&r.peso.length)||0)+' pesos)')}catch(e){log('JSONP falhou: '+(e&&e.message))}
       log('Página: '+location.origin);
     };
   };
