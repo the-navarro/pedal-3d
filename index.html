@@ -1771,7 +1771,7 @@
     Object.assign(T,{started:false,running:false,elapsed:0,since:null,sprints:0,sprintEnd:0,shown:{},block:0,
       water:0,nextWater:0,bpm:0,hrSum:0,hrN:0,hrMax:0,hrMin:0,vdist:0,vkm:0,sceneOn:false,nextScene:0});
     $('t-dist').value='';$('t-cal').value='';
-    closeAllSheets();cineOff();routeSync();
+    closeAllSheets();cineOff();routeSync();try{$('scene').contentWindow.postMessage({type:'pedal',reset:true},'*')}catch(e){}
     wantLand=false;exitOrientation();fitTrain();
     applyTrainViews();
     say('Pronta? É só começar. Eu estou aqui com você 💗');

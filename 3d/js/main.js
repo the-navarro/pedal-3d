@@ -134,7 +134,7 @@ function frame(now) {
   const prevS = S;
   if (phase === 'garage') {
     T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T); Game.update(0, S, 0);
-    if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; }
+    if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; if (window.__embedGarageDone) window.__embedGarageDone(); }
     else $('b-play').textContent = garage.ready ? '▶ Sair' : '⏳';
     if (phase === 'garage') garage.cam(camera, view); else placeCamera(T);
     world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
@@ -165,9 +165,14 @@ frame.n = 0;
 Extras.init({ scene, world, banner: t => banner(t), night: () => night, sceneId: () => scene_id });
 // modo embutido: o app (Modo treino) comanda cenário, vista, noite, velocidade e pausa
 if (EMBED) {
+  // todo treino começa na garagem de casa; depois a Lary segue para o cenário que você escolheu
+  let wanted = scene_id, pendingScene = null;
+  const toGarage = () => { pendingScene = wanted !== 'route' ? wanted : null; S = 0; vNow = 0; if (scene_id === 'route') startGarage(); else applyScene('route', false); };
+  window.__embedGarageDone = () => { if (pendingScene) { const ps = pendingScene; pendingScene = null; applyScene(ps, false); } };
   window.addEventListener('message', e => {
     const d = e.data; if (!d || d.type !== 'pedal') return;
-    if (d.scene && d.scene !== scene_id && SCN[d.scene]) applyScene(d.scene, false);
+    if (d.reset) { toGarage(); return; }
+    if (d.scene && SCN[d.scene]) { wanted = d.scene; if (phase === 'garage') pendingScene = d.scene !== 'route' ? d.scene : null; else if (d.scene !== scene_id) applyScene(d.scene, false); }
     if (d.view && d.view !== view) { view = d.view; resize(); }
     if (d.night !== undefined && d.night !== night) { night = d.night; applyNight(); }
     if (d.weather !== undefined) Extras.setWx(d.weather, false);
@@ -176,6 +181,7 @@ if (EMBED) {
     playing = !!d.running; speed = Math.max(0, Number(d.kmh) || 0);
   });
   playing = false; speed = 0;
+  if (scene_id !== 'route') { pendingScene = scene_id; scene_id = 'route'; }
   try { parent.postMessage({ type: 'pedal-ready' }, '*'); } catch (e) {}
 }
 // primeiro quadro: constrói tudo que está ao redor antes de mostrar
