@@ -13,18 +13,26 @@ export const WIN_TILE = 12.8; // 4 janelas de 3,2 m por textura
 
 /** Fachada: 4x4 janelas. Retorna mapa de cor e mapa emissivo (janelas acesas fixas, sem piscar). */
 export function windowTex(aniso) {
-  const c = cv(256, 256), x = c.getContext('2d'), e = cv(256, 256), y = e.getContext('2d');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256); y.fillStyle = '#000'; y.fillRect(0, 0, 256, 256);
+  const N = 512, K = N / 256, c = cv(N, N), x = c.getContext('2d'), e = cv(N, N), y = e.getContext('2d'), r = (a, b) => a + Math.random() * (b - a);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); y.fillStyle = '#000'; y.fillRect(0, 0, N, N);
+  // parede de tijolinho claro (o tom vem da cor do prédio): juntas mais claras e tijolos com leve variação
+  const bh = 12 * K, bw = 32 * K;
+  for (let row = 0; row * bh < N; row++) for (let col = -1; col * bw < N; col++) { const ox = (row % 2) * bw / 2; x.fillStyle = `rgba(0,0,0,${r(0, .07)})`; x.fillRect(col * bw + ox + 1, row * bh + 1, bw - 2, bh - 2); }
+  x.fillStyle = 'rgba(255,255,255,.55)'; for (let row = 0; row * bh < N; row++) x.fillRect(0, row * bh, N, 1.2);
+  for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? 0 : 255},${Math.random() < .5 ? 0 : 255},${Math.random() < .5 ? 0 : 255},.035)`; x.fillRect(r(0, N), r(0, N), 2, 2); }
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-    const px = i * 64, py = j * 64;
-    const g = x.createLinearGradient(0, py + 14, 0, py + 50); g.addColorStop(0, '#b4cdee'); g.addColorStop(1, '#6f8cb8');
-    x.fillStyle = '#e6e1ec'; x.fillRect(px + 13, py + 12, 38, 40);       // moldura
-    x.fillStyle = g; x.fillRect(px + 16, py + 15, 32, 32);
-    x.fillStyle = '#d6d0de'; x.fillRect(px + 11, py + 48, 42, 5);       // peitoril
-    x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(px + 31, py + 15, 2, 32);
-    if ((i * 5 + j * 3) % 4 === 1) { x.fillStyle = 'rgba(246,205,226,.85)'; x.fillRect(px + 16, py + 15, 15, 32); } // cortina
+    const px = i * 64 * K, py = j * 64 * K, q = v => v * K;
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(px + q(11), py + q(9), q(42), q(3));                  // verga (sombra no alto)
+    x.fillStyle = '#d9d4cd'; x.fillRect(px + q(11), py + q(12), q(42), q(42));                           // batente de concreto
+    x.fillStyle = '#4b4854'; x.fillRect(px + q(14), py + q(14), q(36), q(36));                           // caixilho escuro
+    const g = x.createLinearGradient(px, py + q(16), px + q(32), py + q(48)); g.addColorStop(0, '#cfe4f7'); g.addColorStop(.45, '#8fb2d6'); g.addColorStop(1, '#4f6f98');
+    x.fillStyle = g; x.fillRect(px + q(16), py + q(16), q(32), q(32));
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(px + q(16), py + q(40)); x.lineTo(px + q(30), py + q(16)); x.lineTo(px + q(38), py + q(16)); x.lineTo(px + q(16), py + q(48)); x.fill(); // reflexo do céu
+    x.fillStyle = '#4b4854'; x.fillRect(px + q(31), py + q(16), q(2), q(32)); x.fillRect(px + q(16), py + q(31), q(32), q(2));
+    x.fillStyle = '#cfc9c1'; x.fillRect(px + q(9), py + q(50), q(46), q(5)); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(px + q(9), py + q(55), q(46), q(2)); // peitoril e sombra
+    if ((i * 5 + j * 3) % 4 === 1) { x.fillStyle = 'rgba(246,215,228,.85)'; x.fillRect(px + q(16), py + q(16), q(15), q(32)); }
     const lit = ((i * 7 + j * 11 + i * j) % 5) < 3;
-    if (lit) { y.fillStyle = (i + j) % 3 ? '#ffd98a' : '#fff0c8'; y.fillRect(px + 16, py + 15, 32, 32); }
+    if (lit) { y.fillStyle = (i + j) % 3 ? '#ffd98a' : '#fff0c8'; y.fillRect(px + q(16), py + q(16), q(32), q(32)); }
   }
   return { map: mk(c, { repeat: true, aniso }), emi: mk(e, { repeat: true, aniso }) };
 }
@@ -62,6 +70,11 @@ export function roadTex(aniso, side = '#d9d3df') {
   x.fillStyle = '#f2c230'; x.fillRect(X(0.5) - 2, 0, 5, H); x.fillRect(X(3.3) - 9, 0, 5, H); // bordas amarelas da ciclofaixa
   for (let k = 0; k < 2; k++) x.fillRect(X(1.9) - 2, k * 128, 5, 64);      // tracejado entre as duas faixas
   x.fillStyle = '#ffd24a'; x.fillRect(X(-2.5) - 7, 0, 4, H); x.fillRect(X(-2.5) + 3, 0, 4, H); // faixa dupla
+  const r = (a, b) => a + Math.random() * (b - a); // grão do asfalto, manchas e rachaduras
+  for (let i = 0; i < 9000; i++) { const px = r(0, W), py = r(0, H); if (px > X(-5.5) && px < X(.5)) { x.fillStyle = `rgba(${Math.random() < .5 ? 20 : 150},${Math.random() < .5 ? 20 : 150},${Math.random() < .5 ? 22 : 155},.12)`; x.fillRect(px, py, 2, 2); } }
+  for (let i = 0; i < 5000; i++) { const px = r(0, W), py = r(0, H); if ((px > X(3.3) && px < X(7)) || (px > X(-9) && px < X(-5.5))) { x.fillStyle = `rgba(${Math.random() < .5 ? 30 : 255},${Math.random() < .5 ? 30 : 255},${Math.random() < .5 ? 30 : 255},.07)`; x.fillRect(px, py, 2, 2); } }
+  for (let i = 0; i < 2200; i++) { const px = r(X(.5), X(3.3)), py = r(0, H); x.fillStyle = `rgba(${Math.random() < .5 ? 60 : 255},${Math.random() < .5 ? 20 : 120},${Math.random() < .5 ? 20 : 120},.08)`; x.fillRect(px, py, 2, 2); }
+  x.strokeStyle = 'rgba(25,25,30,.35)'; x.lineWidth = 1; for (let i = 0; i < 7; i++) { let px = r(X(-5.2), X(.2)), py = r(0, H); x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += r(-14, 14); py += r(6, 22); x.lineTo(px, py); } x.stroke(); }
   const t = mk(c, { repeat: true, aniso }); return t;
 }
 
