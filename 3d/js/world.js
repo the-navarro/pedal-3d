@@ -241,7 +241,14 @@ export class World {
   ctx(B, sgn, bi) {
     return {
       B, sgn, bi, X: d => sgn > 0 ? FR + d : FL - d,
-      bx(mb, d0, d1, s0, s1, y0, y1, col, o) { const xa = this.X(d0), xb = this.X(d1); mb.box(Math.min(xa, xb), y0, -s1, Math.max(xa, xb), y1, -s0, col, o); },
+      bx(mb, d0, d1, s0, s1, y0, y1, col, o) {
+        const xa = this.X(d0), xb = this.X(d1); mb.box(Math.min(xa, xb), y0, -s1, Math.max(xa, xb), y1, -s0, col, o);
+        if (mb === B.tex && y1 - y0 > 6 && !(o && o.cornice === false)) { // prédios: cornija no topo e rodapé na base (menos "caixote")
+          const F = B.flat, xc = this.X(d0 - .22), xd = this.X(d1 + .22);
+          F.box(Math.min(xc, xd), y1 - .1, -(s1 + .22), Math.max(xc, xd), y1 + .38, -(s0 - .22), '#ebe6f0', { ao: false });
+          const xe = this.X(d0 - .12), xf = this.X(d1 + .12); F.box(Math.min(xe, xf), y0, -(s1 + .12), Math.max(xe, xf), y0 + .55, -(s0 - .12), '#d8d2de', { ao: false });
+        }
+      },
       uv(seed) { return { tile: WIN_TILE, uo: Math.floor(rnd(seed) * 4) / 4, vo: Math.floor(rnd(seed + 1) * 4) / 4 }; },
       sign(sa, sb, d, y0, y1, k) {
         const u = signUV(k), P = (t, y) => [this.X(d), y, -(sgn > 0 ? sb - (sb - sa) * t : sa + (sb - sa) * t)];

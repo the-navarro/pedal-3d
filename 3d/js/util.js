@@ -61,14 +61,23 @@ export class MB {
     const uvf = (hor, y, hm) => [(hor - hm) / U.tile + U.uo, y / U.tile + U.vo];
     if (o.sides !== false) {
       const f = (a, b, c, d, h) => { const hm = h === 2 ? z0 : x0; this.quad(a, b, c, d, side, U && [uvf(a[h], a[1], hm), uvf(b[h], b[1], hm), uvf(c[h], c[1], hm), uvf(d[h], d[1], hm)]); };
+      const n0 = this.c.length / 3, ao = o.ao !== false && (y1 - y0) >= 2.5 ? ((y1 - y0) >= 6 ? .78 : .87) : 1; // sombra suave: parede mais escura embaixo
       f([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 2);
       f([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], 2);
       f([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0);
       f([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0);
+      if (ao < 1) for (let i = n0; i < this.c.length / 3; i++) { if (Math.abs(this.p[i * 3 + 1] - (y0 + this.y)) < 1e-4) { this.c[i * 3] *= ao; this.c[i * 3 + 1] *= ao; this.c[i * 3 + 2] *= ao; } }
     }
     if (o.top !== false) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], o.top || col);
     if (o.bot) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], o.bot);
     return this;
+  }
+  /** caixa arredondada (almofadada): esfera "achatada" nos lados; p menor = mais quadrada */
+  rbox(x0, y0, z0, x1, y1, z1, col, p = .42) {
+    const g = new THREE.SphereGeometry(1, 16, 10), P = g.attributes.position, sg = v => Math.sign(v) * Math.pow(Math.abs(v), p);
+    for (let i = 0; i < P.count; i++) P.setXYZ(i, sg(P.getX(i)), sg(P.getY(i)), sg(P.getZ(i)));
+    g.computeVertexNormals();
+    return this.geom(g, new THREE.Matrix4().compose(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new THREE.Quaternion(), new THREE.Vector3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)), col);
   }
   /** prisma: 4 pontos embaixo, 4 em cima (ordem em volta) */
   prism(b, t, col, topCol) {

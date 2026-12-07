@@ -16,7 +16,7 @@ export function buildShop(cat) {
   const [wall, acc] = SHOP_COL[cat] || SHOP_COL.roupas, g = new THREE.Group(), m = new MB(), gl = new MB();
   m.box(-4.2, -.3, -4.2, 4.2, 0, 4.2, '#efe6dc'); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) m.box(-4.2 + i * 1.05, 0, -4.2 + j * 1.05, -3.15 + i * 1.05, .01, -3.15 + j * 1.05, '#e1d6ca');
   m.box(-4.3, 0, -4.3, 4.3, 3.6, -4.15, wall); m.box(-4.3, 0, -4.3, -4.15, 3.6, 4.3, wall); m.box(4.15, 0, -4.3, 4.3, 3.6, 4.3, wall);   // paredes
-  m.box(-4.3, 3.6, -4.3, 4.3, 3.7, 4.3, '#fff'); m.box(-4.2, 0, -4.15, 4.2, .25, -4.05, acc);
+  m.box(-4.3, 3.6, -4.3, 4.3, 3.7, 4.3, '#fff', { bot: '#fff8f2' }); m.box(-4.2, 0, -4.15, 4.2, .25, -4.05, acc);
   gl.box(-2, 3.55, -2, 2, 3.6, 2, '#fff7e0'); gl.box(-3.6, 3.15, -4.1, 3.6, 3.45, -4.05, acc);                                         // luz e faixa luminosa
   // balcão com caixa
   m.box(-1.6, 0, -3.4, 1.6, 1.0, -2.6, '#fff'); m.box(-1.6, 1.0, -3.45, 1.6, 1.08, -2.55, acc); m.box(-.3, 1.08, -3.1, .3, 1.3, -2.9, '#2b2b3a');
