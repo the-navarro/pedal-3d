@@ -223,7 +223,7 @@ if (EMBED) {
   let wanted = scene_id, pendingScene = null, pendingAt = 0, busy = false;
   const smooth = id => transitionTo(id);
   const toGarage = () => { pendingScene = wanted !== 'route' ? wanted : null; S = 0; vNow = 0; if (scene_id === 'route') startGarage(); else applyScene('route', false); };
-  window.__embedGarageDone = () => { if (pendingScene) pendingAt = S + 450; };
+  window.__embedGarageDone = () => { if (pendingScene) pendingAt = S + 900; };
   window.__embedTick = () => { if (pendingScene && phase === 'ride' && pendingAt && S >= pendingAt) { const ps = pendingScene; pendingScene = null; pendingAt = 0; smooth(ps); } };
   window.addEventListener('message', e => {
     const d = e.data; if (!d || d.type !== 'pedal') return;
