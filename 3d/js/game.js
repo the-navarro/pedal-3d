@@ -1,4 +1,4 @@
-import { achList, achTotal } from './extras.js';
+import { achList, achTotal, missionsDone, missionsAll, missionsHtml, recordsHtml, bell, noteRecord } from './extras.js';
 import * as THREE from 'three';
 import { G, add, fine, save, brl } from './state.js';
 import { STATIONS, streetAt } from './route.js';
@@ -15,9 +15,10 @@ export const ITEMS = [
   ...[['Legging preta', '#3a3640'], ['Legging marinho', '#2f3b66'], ['Legging verde', '#1f6e5a'], ['Legging jeans', '#506080'], ['Legging vinho', '#6a2f5e']].map(([n, c], i) => ({ id: 'leg' + i, cat: 'legs', name: n, price: 35 + i * 3, col: c, emoji: '👖' })),
   ...[['Capacete rosa', '#ffd1e6', '#ff8fc6'], ['Capacete azul', '#cfe8ff', '#6fb7ff'], ['Capacete amarelo', '#fff2b0', '#ffc233'], ['Capacete verde', '#d8f5d0', '#4fbf7a'], ['Capacete preto', '#4a4452', '#ff8fc6']].map(([n, c, c2], i) => ({ id: 'hel' + i, cat: 'helmet', name: n, price: 45 + i * 5, col: c, col2: c2, emoji: '⛑️' })),
   ...[['Bike azul', '#6ab8f0'], ['Bike amarela', '#f0c14a'], ['Bike verde', '#7bd4a0'], ['Bike lilás', '#a98af0'], ['Bike branca', '#e8e8f0']].map(([n, c], i) => ({ id: 'bik' + i, cat: 'bike', name: n, price: 140 + i * 15, col: c, emoji: '🚲' })),
-  { id: 'cesta', cat: 'basket', name: 'Cestinha de vime', price: 40, emoji: '🧺' }
+  { id: 'cesta', cat: 'basket', name: 'Cestinha de vime', price: 40, emoji: '🧺' },
+  { id: 'bau', cat: 'bau', name: 'Baú de entrega (+30% nas corridas)', price: 120, emoji: '📦' }
 ];
-const CATN = { top: 'Tops', legs: 'Calças', helmet: 'Capacetes', bike: 'Bikes', basket: 'Cestinha' };
+const CATN = { top: 'Tops', legs: 'Calças', helmet: 'Capacetes', bike: 'Bikes', basket: 'Cestinha', bau: 'Baú de entrega' };
 export const FOOD = [
   { id: 'agua', name: 'Água', price: 3, en: 8, emoji: '💧', cats: ['farmacia', 'suco', 'lanche', 'mercado', 'shopping'] },
   { id: 'suco', name: 'Suco de laranja', price: 7, en: 16, emoji: '🍊', cats: ['suco', 'lanche', 'shopping', 'mercado'] },
@@ -29,14 +30,14 @@ export const FOOD = [
   { id: 'fruta', name: 'Fruta', price: 4, en: 12, emoji: '🍌', cats: ['mercado', 'suco'] }
 ];
 const CAT_NAME = { lanche: 'Lanchonete', suco: 'Sucos', roupas: 'Loja de roupas', bike: 'Bike Shop', farmacia: 'Farmácia', mercado: 'Mercado', shopping: 'Shopping', metro: 'Metrô' };
-const SHOP_ITEMS = { roupas: ['top', 'legs', 'helmet'], bike: ['bike', 'basket', 'helmet'], shopping: ['top', 'legs', 'helmet', 'bike', 'basket'], online: ['top', 'legs', 'helmet', 'bike', 'basket'] };
+const SHOP_ITEMS = { roupas: ['top', 'legs', 'helmet'], bike: ['bike', 'basket', 'bau', 'helmet'], shopping: ['top', 'legs', 'helmet', 'bike', 'basket', 'bau'], online: ['top', 'legs', 'helmet', 'bike', 'basket', 'bau'] };
 
 export const PREVIEW = {}; // itens só experimentados (não comprados)
 export function palFromEquip() {
   const p = Object.assign({}, FEMALE), ex = {}, E = Object.assign({}, G.equip, PREVIEW), f = id => ITEMS.find(i => i.id === id);
   if (E.top && f(E.top)) p.top = f(E.top).col; if (E.legs && f(E.legs)) p.legs = f(E.legs).col;
   if (E.helmet && f(E.helmet)) { p.helmet = f(E.helmet).col; p.helmetStripe = f(E.helmet).col2; } if (E.bike && f(E.bike)) p.bike = f(E.bike).col;
-  if (E.basket) ex.basket = true; return { pal: p, extras: ex };
+  if (E.basket) ex.basket = true; if (E.bau) ex.bau = true; return { pal: p, extras: ex };
 }
 
 /* ---------- apps de entrega ---------- */
@@ -78,6 +79,9 @@ export const Game = {
     else if (a === 'shop') this.shop(v);
     else if (a === 'buy') this.buy(v);
     else if (a === 'try') this.tryOn(v);
+    else if (a === 'mission') this.missionPanel();
+    else if (a === 'dest') this.destPanel();
+    else if (a === 'goto') { this.close(); this.ctx.go(v); }
     else if (a === 'untry') { delete PREVIEW[v]; this.ctx.dress(); this.shop(this.shopCat, this.shopName); }
     else if (a === 'eat') this.eat(v);
     else if (a === 'wear') this.wear(v);
@@ -111,7 +115,7 @@ export const Game = {
     const k = ks[rint(0, ks.length - 1)], a = APPS[k], S = this.ctx.S(), dp = rint(180, 480), km = rint(5, 14) / 10 + Math.random() * .6;
     const sDrop = S + dp + km * 1000 * .55 + 120, scn = this.ctx.scene();
     const st = scn === 'route' ? streetAt(sDrop).cur : pickR(STREETS);
-    this.offers.push({ id: ++this.offerSeq, app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 3.2 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop, life: 60 });
+    this.offers.push({ id: ++this.offerSeq, app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 3.2 * (G.equip.bau ? 1.3 : 1) * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop, life: 60 });
     if (this.offers.length > 4) this.offers.shift();
     this.renderOffers(); this.ctx.banner('📦 Nova oferta: ' + a.name);
   },
@@ -159,7 +163,27 @@ export const Game = {
   orderStep() {
     const o = this.order;
     if (o.stage === 0) { this.npcReact('🧑‍🍳 “Aqui está! Boa entrega!” 📦'); if (this.npc) this.npc.leave = true; o.stage = 1; o.target = o.sDrop; this.spawnNpcLater = 2.6; this.ctx.banner('📦 Pedido retirado! Entregue em ' + o.drop); }
-    else { this.npcReact('🙋 “Obrigada! Que rápido! 😊”'); if (this.npc) this.npc.leave = true; const tip = Math.random() < .3 ? Math.round(Math.random() * 400) / 100 : 0; add(o.value + tip); G.delivered++; save(); this.ctx.banner('💰 Entrega concluída: +' + brl(o.value + tip) + (tip ? ' (gorjeta ' + brl(tip) + ')' : '')); this.order = null; this.marker.visible = false; this.offerT = 5 + Math.random() * 4; }
+    else { this.npcReact('🙋 “Obrigada! Que rápido! 😊”'); if (this.npc) this.npc.leave = true; const tip = Math.random() < .3 ? Math.round(Math.random() * 400) / 100 : 0; add(o.value + tip); G.delivered++; noteRecord('tip', o.value + tip); save(); this.ctx.banner('💰 Entrega concluída: +' + brl(o.value + tip) + (tip ? ' (gorjeta ' + brl(tip) + ')' : '')); this.order = null; this.marker.visible = false; this.offerT = 5 + Math.random() * 4; }
+  },
+  missionPanel() { this.view = 'mission'; this.open('<div class="ph-top"><button data-g="phone">‹</button><b>🎯 Missões de hoje</b><button data-g="close">✕</button></div><div class="body">' + missionsHtml() + '<h4>🏅 Seus recordes</h4><p class="hint">' + recordsHtml() + '</p></div>'); },
+  destPanel() {
+    const D = [['masp', '🎨 MASP – Av. Paulista'], ['se', '⛪ Catedral da Sé'], ['teatro', '🎭 Theatro Municipal'], ['ibira', '🌳 Parque Ibirapuera'], ['ponte', '🌉 Ponte Estaiada'], ['beach', '🏖️ Praia'], ['mountain', '🏔️ Montanhas'], ['field', '🌻 Campo'], ['forest', '🌲 Floresta'], ['sunset', '🌅 Pôr do sol']];
+    this.view = 'dest'; this.open('<div class="ph-top"><button data-g="phone">‹</button><b>🗺️ Para onde vamos?</b><button data-g="close">✕</button></div><div class="body"><p class="hint">Você segue pedalando e o cenário muda pelo caminho. Metrô: use as estações da cidade.</p><div class="grid">' + D.map(d => '<button class="it" data-g="goto:' + d[0] + '"><span>' + d[1].split(' ')[0] + '</span>' + d[1].slice(3) + '<small>Ir pedalando</small></button>').join('') + '</div></div>');
+  },
+  /* ----- turistas nos pontos turísticos ----- */
+  updateCrowd(S) {
+    const TN = ['MASP', 'Catedral', 'Theatro', 'Oca', 'Obelisco', 'Ponte', 'Monumento'];
+    this.crowd = this.crowd || new Map();
+    for (const m of this.ctx.world.marksList()) {
+      if (!TN.some(t => m.name.includes(t))) continue; const k = m.name + Math.round(m.s);
+      if (!this.crowd.has(k) && m.s - S < 260 && m.s - S > -30) {
+        const arr = []; for (let i = 0; i < 6; i++) {
+          const g = makePed(m.s * 3 + i, { fem: i % 2 === 0 }); g.position.set(7.4 + (i % 3) * 1.1 + Math.random() * .6, 0, -(m.s - 10 + i * 4 + Math.random() * 2)); g.rotation.y = Math.PI / 2 + (Math.random() - .5) * .5;
+          this.ctx.scene3d.add(g); arr.push({ g, ph: Math.random() * 6 }); }
+        this.crowd.set(k, { arr, s: m.s });
+      }
+    }
+    for (const [k, c] of this.crowd) { if (S - c.s > 70) { c.arr.forEach(o => this.ctx.scene3d.remove(o.g)); this.crowd.delete(k); continue; } c.arr.forEach(o => { animPed(o.g, 0); o.g.position.y = Math.abs(Math.sin(performance.now() / 700 + o.ph)) * .025; }); }
   },
   /* ----- lojas ----- */
   shop(cat, name) {
@@ -173,7 +197,7 @@ export const Game = {
     const pv = Object.keys(PREVIEW).map(k => ITEMS.find(i => i.id === PREVIEW[k])).filter(Boolean);
     if (pv.length) h = h.replace('<div class="body">', '<div class="body"><div class="fit">👗 <b>Provador</b> — você está experimentando:<br>' + pv.map(i => '<span>' + i.emoji + ' ' + i.name + '</span> <button class="btn" data-g="buy:' + i.id + '">Comprar ' + brl(i.price) + '</button> <button class="btn" data-g="untry:' + i.cat + '">Tirar</button>').join('<br>') + '</div>');
     else if (cats.length) h = h.replace('<div class="body">', '<div class="body"><p class="hint">🪞 Toque em um item para <b>experimentar</b> antes de comprar.</p>');
-    h += '</div>'; this.open(h); if (this.ctx.fitting) this.ctx.fitting(cats.length > 0);
+    h += '</div>'; this.open(h); if (this.ctx.fitting) this.ctx.fitting(cats.length > 0, cat);
   },
   tryOn(id) { const it = ITEMS.find(x => x.id === id); if (!it) return; PREVIEW[it.cat] = id; this.ctx.dress(); this.shop(this.shopCat, this.shopName); },
   eat(id) {
@@ -182,7 +206,7 @@ export const Game = {
   },
   buy(id) {
     const it = ITEMS.find(x => x.id === id); if (G.money < it.price) { this.ctx.banner('Dinheiro insuficiente 😕'); return; }
-    add(-it.price); G.owned.push(id); G.equip[it.cat] = id; delete PREVIEW[it.cat]; save(); this.ctx.dress(); this.ctx.banner('🛍️ ' + it.name + ' comprado e vestido!'); this.shop(this.shopCat, this.shopName);
+    add(-it.price); G.buys = (G.buys || 0) + 1; G.owned.push(id); G.equip[it.cat] = id; delete PREVIEW[it.cat]; save(); this.ctx.dress(); this.ctx.banner('🛍️ ' + it.name + ' comprado e vestido!'); this.shop(this.shopCat, this.shopName);
   },
   wear(id) { const it = ITEMS.find(x => x.id === id); G.equip[it.cat] = G.equip[it.cat] === id && it.cat !== 'top' ? null : id; save(); this.ctx.dress(); this.shop(this.shopCat, this.shopName); },
   bag() {
@@ -207,7 +231,7 @@ export const Game = {
     if (Object.keys(this.online).length && !this.order && this.offers.length < 4 && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) { this.makeOffer(); this.offerT = 7 + Math.random() * 8; } }
     if (this.offers.length) { let ch = false; this.offers.forEach(f => f.life -= dt); const n0 = this.offers.length; this.offers = this.offers.filter(f => f.life > 0); if (this.offers.length !== n0) this.renderOffers(); }
     if (this.spawnNpcLater > 0) { this.spawnNpcLater -= dt; if (this.spawnNpcLater <= 0 && this.order) this.spawnNpc('cust', this.order.target); }
-    this.updateNpc(dt, S);
+    this.updateNpc(dt, S); this.updateCrowd(S);
     const o = this.order;
     if (o) {
       if (S > o.target + 25) { this.ctx.banner('❌ Você passou do ponto! Corrida cancelada'); this.clearNpc(); this.order = null; this.marker.visible = false; }
