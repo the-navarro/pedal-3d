@@ -33,8 +33,9 @@ function doPost(e) {
 
 function apiHandle_(p) {
   try {
-    const tok = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
-    if (!tok || String(p.token || '') !== tok) return apiOut_({ ok: false, error: 'Token inválido' });
+    // Token só é exigido se você criar a propriedade EXIGIR_TOKEN = sim (Propriedades do script).
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('EXIGIR_TOKEN') === 'sim' && String(p.token || '') !== props.getProperty('API_TOKEN')) return apiOut_({ ok: false, error: 'Token inválido' });
     const d = p.data || {};
     switch (String(p.action)) {
       case 'getAppData':          return apiOut_({ ok: true, data: getAppData() });

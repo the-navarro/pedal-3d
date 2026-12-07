@@ -5,7 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#e879b9">
-  <title>Registro de Treinos</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pedal 3D">
+<title>Registro de Treinos</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
@@ -1098,7 +1104,8 @@
 <script>
 /* Ponte com o Apps Script: o app roda aqui (GitHub Pages) e o Apps Script só entrega/recebe dados em JSON. */
 (function(){
-  const K='pedal_api_v1';let cfg={};try{cfg=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+  const K='pedal_api_v1',DEFAULT_URL='https://script.google.com/macros/s/AKfycbwWKqxxqsFwW4bvSzJ7xrCBZotQOMry-mNulz7DNU4rmEZWfwRklfJ1zAjAqmVCd34xow/exec';let cfg={};try{cfg=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+  cfg.url=cfg.url||DEFAULT_URL;cfg.token=cfg.token||'';
   function call(action,data){
     return fetch(cfg.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,token:cfg.token,data:data||{}})})
       .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Erro na API');return j.data});
@@ -1108,7 +1115,7 @@
       if(name==='withSuccessHandler')return f=>runner(f,fail);
       if(name==='withFailureHandler')return f=>runner(ok,f);
       return function(arg){
-        if(!cfg.url||!cfg.token){showSetup();fail&&fail(new Error('Conecte o app à planilha primeiro.'));return}
+        
         const data=(typeof arg==='string'||typeof arg==='number')?{id:String(arg)}:arg;
         call(String(name),data).then(r=>ok&&ok(r)).catch(e=>fail&&fail(e instanceof TypeError?new Error('Sem conexão com a planilha.'):e));
       };
@@ -1119,21 +1126,27 @@
     if(document.getElementById('api-setup'))return;
     const d=document.createElement('div');d.id='api-setup';
     d.style.cssText='position:fixed;inset:0;z-index:99998;background:#3a1f4acc;display:flex;align-items:center;justify-content:center;padding:20px';
-    d.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;max-width:380px;width:100%;font-family:Nunito,system-ui,sans-serif;color:#34243a"><h3 style="margin:0 0 6px">🔗 Conectar à planilha</h3><p style="font-size:13px;color:#8b7b91;margin:0 0 12px">Cole a URL da implantação do Apps Script (termina em /exec) e o token. Ficam só neste aparelho.</p><input id="api-u" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:8px;font-size:14px"><input id="api-t" type="password" placeholder="Token" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:12px;font-size:14px"><button id="api-s" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff;font-weight:900;font-size:15px">Conectar</button><button id="api-x" style="width:100%;padding:10px;border:0;background:none;color:#8b7b91;font-weight:800;margin-top:6px">Agora não</button></div>';
+    d.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;max-width:380px;width:100%;font-family:Nunito,system-ui,sans-serif;color:#34243a"><h3 style="margin:0 0 6px">🔗 Conectar à planilha</h3><p style="font-size:13px;color:#8b7b91;margin:0 0 12px">Normalmente não precisa mexer. Só troque se a implantação do Apps Script mudar (token é opcional).</p><input id="api-u" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:8px;font-size:14px"><input id="api-t" type="password" placeholder="Token (opcional)" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:12px;font-size:14px"><button id="api-s" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff;font-weight:900;font-size:15px">Conectar</button><button id="api-x" style="width:100%;padding:10px;border:0;background:none;color:#8b7b91;font-weight:800;margin-top:6px">Agora não</button></div>';
     document.body.appendChild(d);
     document.getElementById('api-u').value=cfg.url||'';
     document.getElementById('api-s').onclick=function(){
       const u=document.getElementById('api-u').value.trim(),t=document.getElementById('api-t').value.trim();
-      if(!/^https:\/\/script\.google\.com\//.test(u)||!t)return;
+      if(!/^https:\/\/script\.google\.com\//.test(u))return;
       localStorage.setItem(K,JSON.stringify({url:u,token:t}));location.reload();
     };
     document.getElementById('api-x').onclick=function(){d.remove()};
   };
+  if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+  /* tela cheia fixa: instalado já abre em tela cheia; no navegador, entra em tela cheia no primeiro toque (celular) */
+  document.addEventListener('pointerdown',function fs(){
+    document.removeEventListener('pointerdown',fs);
+    const inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+    if(!inst&&'ontouchstart' in window&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){});
+  });
   document.addEventListener('DOMContentLoaded',function(){
     const f=document.querySelector('.footer');
     if(f){const a=document.createElement('div');a.innerHTML=' · <a href="#" style="color:inherit">conexão com a planilha</a>';a.style.display='inline';a.firstElementChild.onclick=function(e){e.preventDefault();showSetup()};f.appendChild(a)}
-    if(!cfg.url||!cfg.token)showSetup();
-  });
+      });
 })();
 </script>
 <script>
