@@ -35,7 +35,32 @@ const traffic = new Traffic(scene);
 const garage = new Garage(scene, world, traffic, t => banner(t));
 let phase = 'ride';
 function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); const e = palFromEquip(); garage.start(e.pal, e.extras); $('b-play').textContent = '⏳'; }
-function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; }
+function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; buildCockpit(e.pal); }
+
+/* ---------- guidão em 1ª pessoa: braços, mãos, manoplas e retrovisor no guidão ---------- */
+import { MB } from './util.js';
+const cockpit = new THREE.Group(); cockpit.visible = false; scene.add(cockpit);
+let cockMesh = null;
+const mirrorRT = new THREE.WebGLRenderTarget(256, 256), mirrorMat = new THREE.MeshBasicMaterial({ map: mirrorRT.texture, fog: false, toneMapped: false });
+mirrorRT.texture.wrapS = THREE.RepeatWrapping; mirrorRT.texture.repeat.x = -1; mirrorRT.texture.offset.x = 1; // espelho: inverte esquerda e direita
+function mirrorMesh() { const g = new THREE.Group(), d = new THREE.Mesh(new THREE.CircleGeometry(.075, 24), mirrorMat), rim = new THREE.Mesh(new THREE.RingGeometry(.075, .09, 24), new THREE.MeshBasicMaterial({ color: '#2e2a35', fog: false })); rim.position.z = -.001; g.add(d, rim); return g; }
+const mirrorFP = mirrorMesh(), mirrorSide = mirrorMesh(); cockpit.add(mirrorFP); mirrorFP.position.set(-.4, -.1, -.62); mirrorFP.rotation.set(-.25, .56, 0, 'YXZ');
+mirrorFP.visible = mirrorSide.visible = false;
+function buildCockpit(pal) {
+  if (cockMesh) { cockpit.remove(cockMesh); cockMesh.geometry.dispose(); }
+  const m = new MB(), dk = '#2e2a35', skin = pal.skin, sl = pal.top, y = -.27, z = -.62;
+  m.tube([-.36, y, z], [.36, y, z], .017, dk, .017, 8); m.tube([0, y, z], [0, y - .07, z + .13], .022, '#46404e', .022, 8);       // guidão e mesa
+  [-1, 1].forEach(sx => {
+    m.tube([sx * .29, y, z], [sx * .37, y, z], .026, '#1f1b26', .026, 8);                                                       // manopla
+    m.tube([sx * .27, y + .01, z - .01], [sx * .25, y + .02, z - .1], .008, '#8a8496', .008, 5);                                // freio
+    m.tube([sx * .2, -.5, .02], [sx * .31, -.44, -.3], .05, sl, .046, 9); m.ball(sx * .2, -.5, .02, .052, sl, .052, .052, 1);   // braço (manga)
+    m.tube([sx * .31, -.44, -.3], [sx * .325, y + .02, z + .04], .042, skin, .034, 9); m.ball(sx * .31, -.44, -.3, .044, skin, .044, .044, 1); // antebraço
+    m.ball(sx * .325, y + .015, z + .01, .046, skin, .036, .05, 1);                                                             // mão
+    [-.022, 0, .022].forEach(o => m.ball(sx * .325 + o, y + .005, z - .045, .02, skin, .022, .028, 0));                         // dedos
+  });
+  cockMesh = new THREE.Mesh(m.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); cockpit.add(cockMesh);
+}
+
 const marksSeen = new Set(); let markT = 0;
 function metroTrip(dest, km) {
   const f = $('fade'); f.querySelector('span').innerHTML = '🚇 ' + dest.line + '<br>Viajando até ' + dest.name + '…'; f.classList.add('on');
@@ -121,7 +146,7 @@ $('b-scene').onclick = () => $('chips').classList.toggle('show');
 document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { applyScene(b.dataset.s); $('chips').classList.remove('show'); settle(); });
 function settle() { world.update(S, T, camera.position, 99); } // constrói tudo ao redor antes de mostrar
 const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
-function mirrorUI() { const el = $('mirror'); el.hidden = !mirror; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
+function mirrorUI() { const el = $('mirror'); el.hidden = true; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
 $('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
 $('b-reset').onclick = () => { if (SCN[scene_id].route) { startGarage(); return; } vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
 $('b-play').onclick = () => {
@@ -165,14 +190,21 @@ function frame(now) {
   if (dragX == null) lookYaw *= Math.exp(-dt * 1.8); { const hh = traffic.me.group.userData.head; if (hh) hh.rotation.y = clampH(lookYaw) * .9; if (window.__embedTick) window.__embedTick(); }
   placeCamera(T); camPitch += (grade(S) * .5 - camPitch) * Math.min(1, dt * 1.5); camera.rotateX(camPitch);
   world.update(S, T, camera.position, 1);
-  renderer.render(scene, camera);
-  if (mirror) { // retrovisor: câmera olhando para trás (quem vem atrás de você)
-    const r = $('mirror').getBoundingClientRect(), H = window.innerHeight, me = traffic.me.group, was = me.visible; me.visible = false;
-    rearCam.fov = mirror === 2 ? 22 : 66; rearCam.aspect = r.width / r.height; rearCam.updateProjectionMatrix();
-    rearCam.position.set(LN.user, 1.45, -S + .3); rearCam.lookAt(LN.user - .15, 1.2, -S + 40);
-    renderer.setScissorTest(true); renderer.setViewport(r.left, H - r.bottom, r.width, r.height); renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
-    renderer.clearDepth(); renderer.render(scene, rearCam); renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, window.innerHeight); me.visible = was;
+  { // guidão (1ª pessoa) e retrovisor no guidão
+    const me = traffic.me.group, first = view === 'first' && phase === 'ride' && !window.__camOverride;
+    if (!cockMesh) buildCockpit(palFromEquip().pal);
+    cockpit.visible = first; if (first) cockpit.position.set(LN.user, camera.position.y, -S);
+    const mm = mirror && phase === 'ride'; mirrorFP.visible = mm && first; mirrorSide.visible = mm && !first;
+    if (!first && mirrorSide.parent !== me) { me.add(mirrorSide); mirrorSide.position.set(.34, 1.25, .3); mirrorSide.rotation.set(.1, Math.PI - .5, 0, 'YXZ'); mirrorSide.scale.setScalar(.9); }
+    if (mm && frame.n % 2 === 0) {
+      const was = me.visible, cw = cockpit.visible; me.visible = false; cockpit.visible = false; mirrorFP.visible = mirrorSide.visible = false;
+      rearCam.fov = mirror === 2 ? 22 : 66; rearCam.aspect = 1; rearCam.updateProjectionMatrix();
+      rearCam.position.set(LN.user, 1.45, -S + .3); rearCam.lookAt(LN.user - .15, 1.2, -S + 40);
+      renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null);
+      me.visible = was; cockpit.visible = cw; mirrorFP.visible = mm && first; mirrorSide.visible = mm && !first;
+    }
   }
+  renderer.render(scene, camera);
   if (frame.n++ % 20 === 0) hud();
   // qualidade adaptativa: se ficar pesado, baixa a resolução
   slow = dt > .03 ? slow + 1 : Math.max(0, slow - 1);
