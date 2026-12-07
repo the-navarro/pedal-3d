@@ -56,7 +56,7 @@ function applyScene(id, announce = true) {
   const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town' || k === 'park', cross: world.cross }); if (sc.tour) { S = 0; marksSeen.clear(); }
   savePrefs({ scene: id }); document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
   lastZone = null; mall = S >= ROUTE.viaM; arrived = S >= ROUTE.total;
-  if (sc.route && S < 20 && !EMBED) startGarage(); else if (phase === 'garage') { phase = 'ride'; traffic.meLock = false; world.setDoor(0); }
+  if (sc.route && S < 20) startGarage(); else if (phase === 'garage') { phase = 'ride'; traffic.meLock = false; world.setDoor(0); }
   if (announce) banner(sc.emoji + ' ' + sc.name); S = Math.max(S, 0);
 }
 function applyNight() { world.setNight(night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙'; }
@@ -114,12 +114,12 @@ $('b-play').onclick = () => {
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 function placeCamera(t) {
-  const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .004;
+  const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .0012;
   me.visible = view === 'side' || !!window.__camOverride;
   if (window.__camOverride) return window.__camOverride(camera, S, traffic);
   if (view === 'first') {
     camera.position.set(LN.user, eye[1] + bob, -S - eye[2]);
-    camera.rotation.set(-.12, 0, Math.sin(traffic.myCrank) * .008, 'YXZ');
+    camera.rotation.set(-.12, 0, 0, 'YXZ');
   } else {
     camera.position.set(LN.user + 3.9, 1.35, -S + .6);
     camera.lookAt(LN.user, .95, -S - .2);
@@ -127,6 +127,7 @@ function placeCamera(t) {
 }
 
 let last = performance.now(), slow = 0;
+let camPitch = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -144,7 +145,7 @@ function frame(now) {
   if (dt > 0) rules(prevS);
   world.updateSignals(T);
   Game.update(dt, S, vNow); Extras.update(dt, S, vNow, camera); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
-  placeCamera(T); camera.rotateX(grade(S) * .9);
+  placeCamera(T); camPitch += (grade(S) * .5 - camPitch) * Math.min(1, dt * 1.5); camera.rotateX(camPitch);
   world.update(S, T, camera.position, 1);
   renderer.render(scene, camera);
   if (mirror) { // retrovisor: câmera olhando para trás (quem vem atrás de você)
@@ -170,6 +171,8 @@ if (EMBED) {
     if (d.view && d.view !== view) { view = d.view; resize(); }
     if (d.night !== undefined && d.night !== night) { night = d.night; applyNight(); }
     if (d.weather !== undefined) Extras.setWx(d.weather, false);
+    document.body.classList.toggle('ui', !!d.ui);
+    if (phase === 'garage') { if (d.running && garage.ready) garage.go(); return; }
     playing = !!d.running; speed = Math.max(0, Number(d.kmh) || 0);
   });
   playing = false; speed = 0;
