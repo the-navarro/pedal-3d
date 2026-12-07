@@ -17,7 +17,7 @@ const GAP = 5.5, SWH = 4.5, FR = 7.3, FL = -9.3;
 const snap = v => Math.max(3.2, Math.floor(v / 3.2) * 3.2);
 
 const ENV = {
-  day: { top: '#79c4ff', bot: '#f6efff', hemiS: '#fffaf6', hemiG: '#dccfe8', hemiI: 2.75, sun: '#fff0d8', sunI: 1.75, emi: 0, signEmi: 0, lamp: '#bdbcc6', ground: '#aab99f', sky: '#c3cfe9', disc: '#fff3b0', cloud: 1, fogN: 40, fogF: 190 },
+  day: { top: '#79c4ff', bot: '#f6efff', hemiS: '#ffffff', hemiG: '#d9cde8', hemiI: 2.5, sun: '#fff4dc', sunI: 2.0, emi: 0, signEmi: 0, lamp: '#bdbcc6', ground: '#aab99f', sky: '#c3cfe9', disc: '#fff3b0', cloud: 1, fogN: 40, fogF: 190 },
   night: { top: '#0d0930', bot: '#3d2b78', hemiS: '#7d8cdc', hemiG: '#2e2458', hemiI: 1.25, sun: '#9fb0ff', sunI: .6, emi: 1.15, signEmi: .75, lamp: '#fff0a8', ground: '#2b2551', sky: '#3a2d7c', disc: '#f4f1ff', cloud: .2, fogN: 30, fogF: 170 }
 };
 export const SCN = {
@@ -241,22 +241,7 @@ export class World {
   ctx(B, sgn, bi) {
     return {
       B, sgn, bi, X: d => sgn > 0 ? FR + d : FL - d,
-      bx(mb, d0, d1, s0, s1, y0, y1, col, o) {
-        const xa = this.X(d0), xb = this.X(d1), X0 = Math.min(xa, xb), X1 = Math.max(xa, xb), r = y1 - y0 > 7 ? .5 : .32;
-        if (mb === B.tex && o && o.uv && y1 - y0 >= 3 && X1 - X0 > 3 * r && s1 - s0 > 3 * r && !o.sharp) { // cantos arredondados: duas caixas em cruz + coluna redonda em cada canto
-          mb.box(X0 + r, y0, -s1, X1 - r, y1, -s0, col, Object.assign({}, o, { top: o.top || col }));
-          mb.box(X0, y0, -(s1 - r), X1, y1, -(s0 + r), col, Object.assign({}, o, { top: o.top || col }));
-          const top = o.top || col; [[X0 + r, -(s1 - r)], [X1 - r, -(s1 - r)], [X0 + r, -(s0 + r)], [X1 - r, -(s0 + r)]].forEach(([cx, cz]) => {
-            B.flat.geom(new THREE.CylinderGeometry(r, r, y1 - y0, 10, 1), new THREE.Matrix4().makeTranslation(cx, (y0 + y1) / 2, cz), col);
-            B.flat.geom(new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(cx, y1 + .002, cz), top);
-          });
-        } else mb.box(X0, y0, -s1, X1, y1, -s0, col, o);
-        if (mb === B.tex && y1 - y0 > 6 && !(o && o.cornice === false)) { // prédios: cornija no topo e rodapé na base (menos "caixote")
-          const F = B.flat, xc = this.X(d0 - .22), xd = this.X(d1 + .22);
-          F.rbox(Math.min(xc, xd), y1 - .1, -(s1 + .22), Math.max(xc, xd), y1 + .4, -(s0 - .22), '#ebe6f0', .3);
-          const xe = this.X(d0 - .12), xf = this.X(d1 + .12); F.rbox(Math.min(xe, xf), y0 - .05, -(s1 + .12), Math.max(xe, xf), y0 + .55, -(s0 - .12), '#d8d2de', .3);
-        }
-      },
+      bx(mb, d0, d1, s0, s1, y0, y1, col, o) { const xa = this.X(d0), xb = this.X(d1); mb.box(Math.min(xa, xb), y0, -s1, Math.max(xa, xb), y1, -s0, col, o); },
       uv(seed) { return { tile: WIN_TILE, uo: Math.floor(rnd(seed) * 4) / 4, vo: Math.floor(rnd(seed + 1) * 4) / 4 }; },
       sign(sa, sb, d, y0, y1, k) {
         const u = signUV(k), P = (t, y) => [this.X(d), y, -(sgn > 0 ? sb - (sb - sa) * t : sa + (sb - sa) * t)];
