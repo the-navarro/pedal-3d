@@ -720,7 +720,7 @@
               <div class="route-bar" id="route-bar" hidden></div>
               <div class="scene-banner" id="scene-banner" hidden></div>
               <div class="terrain" id="terrain-cue" hidden></div>
-              <button class="cine-btn" type="button" onclick="toggleCinema()" aria-label="Tela cheia" title="Tela cheia">⛶</button>
+              <button class="cine-btn" type="button" onclick="toggleCinema()" aria-label="Tela cheia" title="Tela cheia (jogo completo: celular, loja, garagem)">⛶</button>
               <button class="use-km" type="button" onclick="useRouteKm()">📍 Usar km</button>
               <div class="cine-bar" id="cine-bar" hidden>
                 <button type="button" onclick="cineSpeed(-1)" aria-label="Mais devagar">−</button>
@@ -768,6 +768,7 @@
               <button class="chip" type="button" data-tog="route">🗺️ Rota SP</button>
               <button class="chip" type="button" data-tog="night">🌙 Noturno</button>
               <button class="chip" type="button" data-tog="panel">📟 Painel</button>
+              <button class="chip" type="button" data-tog="game">🎮 Jogo completo</button>
             </div>
             <div class="row">
               <span class="lbl" style="white-space:nowrap">VELOCIDADE</span>
@@ -2232,7 +2233,7 @@
   function scene3dId(){return P.route?(ROUTE.isDefault?'route':'urban'):curScene}
   function post3d(force){
     const f=$('scene');if(!f||!f.contentWindow)return;
-    const st={type:'pedal',running:!!T.running,kmh:T.running?effSpeed():0,scene:scene3dId(),view:P.view==='first'?'first':'side',night:!!P.nightAll||curScene==='night'};
+    const st={type:'pedal',ui:!!cine,running:!!T.running,kmh:T.running?effSpeed():0,scene:scene3dId(),view:P.view==='first'?'first':'side',night:!!P.nightAll||curScene==='night'};
     const js=JSON.stringify(st),now=Date.now();
     if(!force&&js===last3d&&now-last3dT<1000)return;
     last3d=js;last3dT=now;try{f.contentWindow.postMessage(st,'*')}catch(e){}
@@ -3807,7 +3808,7 @@
     });
     $('scene-toggles').addEventListener('click',e=>{
       const b=e.target.closest('.chip');if(!b)return;
-      if(b.dataset.tog==='next')nextScene();else togglePref(b.dataset.tog);
+      if(b.dataset.tog==='next')nextScene();else if(b.dataset.tog==='game')toggleCinema();else togglePref(b.dataset.tog);
     });
     $('scene-speed').addEventListener('input',e=>{
       T.sim=Number(e.target.value)||0;

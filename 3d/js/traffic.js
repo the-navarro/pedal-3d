@@ -126,13 +126,11 @@ export class Traffic {
       }
       if (L.state === 'ride') L.v += clamp(lim - L.v, -4 * dt, 1.5 * dt); else L.v = Math.min(L.v + 2.2 * dt, Math.max(uv + 3.5, 8));
       if (L.state === 'turn' && L.s >= L.target - 1) L.psi = Math.min(Math.PI / 2, L.psi + 1.8 * dt);
-      if (L.state === 'exit') L.psi = Math.min(.5, L.psi + .8 * dt);
       L.s += L.v * Math.cos(L.psi) * dt; L.x = Math.max(LN.user, L.x + L.v * Math.sin(L.psi) * dt); // só para a direita: nunca invade a contramão
       L.crank += L.v / .34 / 2.3 * dt; L.wheel += L.v / .34 * dt;
       const g = L.cur.group; g.position.set(L.x, 0, -L.s); g.rotation.y = Math.PI - L.psi;
-      if (L.state === 'exit' && L.x > 4.6) g.scale.setScalar(clamp(1 - (L.x - 4.6), .01, 1));
       L.cur.update(L.crank, L.wheel, T);
-      if ((L.state === 'exit' && L.x > 5.7) || (L.state === 'turn' && L.x > 45)) { L.state = 'gone'; L.timer = 5; g.visible = false; }
+      if ((L.state === 'exit' && L.s - S > 110) || (L.state === 'turn' && L.x > 45)) { L.state = 'gone'; L.timer = 5; g.visible = false; }
     }
     // ----- você -----
     this.myCrank += uv / .34 / 2.3 * dt; this.myWheel += uv / .34 * dt;
