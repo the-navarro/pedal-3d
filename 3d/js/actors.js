@@ -35,7 +35,7 @@ function blobShadow(w, l) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), M.shadow);
   m.scale.set(w, 1, l); m.position.y = .025; m.renderOrder = 1; return m;
 }
-function mesh(g, mat = M.vc) { const m = new THREE.Mesh(g, mat); return m; }
+function mesh(g, mat = M.vc) { const m = new THREE.Mesh(g, mat); m.castShadow = mat === M.vc; return m; }
 const unitCyl = (r0, r1, col, seg = 7) => new MB().tube([0, -.5, 0], [0, .5, 0], r0, col, r1, seg).build(); // r0 embaixo, r1 em cima
 
 /* ---------- CARRO ---------- */
