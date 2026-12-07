@@ -170,6 +170,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 function placeCamera(t) {
   const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .0012;
   me.visible = view === 'side' || !!window.__camOverride || fittingOn;
+  if (fittingOn && window.__shopCam) { window.__shopCam(camera); return; }
   if (fittingOn) { const a = t * .5; camera.position.set(SHOP_X + Math.sin(a) * 2.6, 1.5, 1.3 + Math.cos(a) * 2.6); camera.lookAt(SHOP_X, .25, 1.3); return; } // provador: câmera gira em volta de você
   if (window.__camOverride) return window.__camOverride(camera, S, traffic);
   if (view === 'first') {
