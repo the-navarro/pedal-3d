@@ -205,7 +205,10 @@ function frame(now) {
   world.updateSignals(T);
   Game.update(dt, S, vNow); Extras.update(dt, S, vNow, camera); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
   if (dragX == null) lookYaw *= Math.exp(-dt * 1.8); { const hh = traffic.me.group.userData.head; if (hh) hh.rotation.y = clampH(lookYaw) * .9; if (window.__embedTick) window.__embedTick(); }
-  { const sn = world.sun, tx = LN.user, tz = camera.position.z - 14; sn.target.position.set(tx, 0, tz); sn.position.set(tx - 30, 60, tz - 20); sn.castShadow = hq && !fittingOn && phase !== 'metro'; }
+  { // sombra estável: o alvo da luz anda em passos do tamanho de um pixel do mapa de sombra (sem tremer)
+    const sn = world.sun, dir = new THREE.Vector3(30, -60, 20).normalize(), right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(), upv = new THREE.Vector3().crossVectors(right, dir).normalize(), tx0 = LN.user, tz0 = camera.position.z - 14, texel = 96 / 1024;
+    const px = Math.round((tx0 * right.x + tz0 * right.z) / texel) * texel, py = Math.round((tx0 * upv.x + tz0 * upv.z) / texel) * texel, pz = tx0 * dir.x + tz0 * dir.z, tx = right.x * px + upv.x * py + dir.x * pz, tz = right.z * px + upv.z * py + dir.z * pz;
+    sn.target.position.set(tx, 0, tz); sn.position.set(tx - 30, 60, tz - 20); sn.castShadow = hq && !fittingOn && phase !== 'metro'; }
   placeCamera(T); camPitch += (grade(S) * .5 - camPitch) * Math.min(1, dt * 1.5); camera.rotateX(camPitch);
   world.update(S, T, camera.position, 1);
   { // guidão (1ª pessoa) e retrovisor no guidão
