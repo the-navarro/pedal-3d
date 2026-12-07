@@ -59,3 +59,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .embed #hud-clock,.embed #hud-km,.embed #route-bar,.embed #chips,.embed #bar,.embed #b-view,.embed #b-scene,.embed #b-next,.embed #b-night,.embed .hud{display:none!important}
 .embed:not(.ui) #tools,.embed:not(.ui) #hud-money,.embed:not(.ui) #panel,.embed:not(.ui) #order,.embed:not(.ui) #offer{display:none!important}
 .embed #panel .card{margin-bottom:64px}
+
+.orow{display:flex;align-items:center;gap:6px;border-bottom:1px solid #f1e6f5}.orow .ob{flex:1;font-size:12px;padding:6px 8px}.orow .ob b{font-size:15px}.orow .oc{padding:0 8px 0 0;flex-direction:column}.offer-pop{max-height:60vh;overflow:auto;pointer-events:auto}
+.embed #bar{display:flex!important;background:none;box-shadow:none}.embed #bar>*:not(#b-act){display:none!important}
+
+#poi{position:fixed;left:8px;bottom:64px;z-index:6;background:#000a;color:#fff;font:800 12px system-ui;padding:5px 10px;border-radius:99px;pointer-events:none;max-width:70vw}#poi:empty{display:none}

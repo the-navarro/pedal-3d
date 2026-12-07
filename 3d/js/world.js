@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MB, rnd, rnd2, mod } from './util.js';
+import { MB, rnd, rnd2, mod, clamp } from './util.js';
 import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, WIN_TILE } from './tex.js';
 import { buildCar, CAR_COLORS } from './actors.js';
 import { natureBlock } from './nature.js';
@@ -56,7 +56,8 @@ export class World {
     this.road = new THREE.Mesh(new THREE.PlaneGeometry(24, 240).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.roadFor(SCN.urban) }));
     this.sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 1400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fb2e6' })); this.sea.visible = false; this.sea.position.y = -.02;
     this.foam = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 })); this.foam.position.y = -.01; this.foam.visible = false; scene.add(this.sea, this.foam);
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#aab99f' }));
+    const gg = new THREE.PlaneGeometry(1000, 1000, 1, 100).rotateX(-Math.PI / 2); gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3));
+    this.ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: '#aab99f', vertexColors: true }));
     this.ground.position.y = -.04; scene.add(this.road, this.ground);
     this.hemi = new THREE.HemisphereLight('#fff', '#ccc', 2.5); this.sun = new THREE.DirectionalLight('#fff', 2);
     this.sun.position.set(-30, 60, -20); scene.add(this.hemi, this.sun);
@@ -86,6 +87,7 @@ export class World {
   }
   /** troca de cenário (limpa os blocos; a cena se reconstrói ao redor) */
   setScene(id, night) {
+    this.tr = null; this.resetGround(); this.sea.scale.z = this.foam.scale.z = 1;
     this.scn = SCN[id]; this.road.material.map = this.roadFor(this.scn); this.road.material.needsUpdate = true;
     this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear(); this.doorMesh = null;
     const k = this.scn.kind; this.sea.visible = this.foam.visible = k === 'beach';
@@ -93,7 +95,7 @@ export class World {
     this.night = null; this.setNight(night); // reaplica o ambiente
   }
   range(i) { return this.cross ? [crossC(i - 1) + GAP, crossC(i) - GAP] : [i * 120, i * 120 + 120]; }
-  get ahead() { return this.scn.fogF + 30; }
+  get ahead() { return this.tr ? Math.max(this.tr.from.fogF, this.tr.to.fogF) + 30 : this.scn.fogF + 30; }
 
   setNight(n) {
     if (this.night === n && n !== null && this._envScn === this.scn) return; this.night = n; this._envScn = this.scn;
@@ -129,22 +131,73 @@ export class World {
     this.ground.position.x = 0; this.ground.position.z = cam.z; this.sea.position.set(-30 - 350, -.02, cam.z); this.foam.position.set(-31, -.01, cam.z);
     this.sky.position.set(cam.x, 0, cam.z);
     this.clouds.children.forEach(c => { c.position.x = mod(c.userData.base + t * 1.5 + 350, 700) - 350; });
-    // blocos necessários
-    const need = new Set(), ah = this.ahead, i0 = Math.floor((S - 150) / 120) - 1, i1 = Math.floor((S + ah + 20) / 120) + 1;
-    for (let i = i0; i <= i1; i++) { const [a, b] = this.range(i); if (b > S - 130 && a < S + ah) need.add(i); }
+    // blocos necessários (cada bloco guarda o cenário em que nasceu; na transição os dois convivem)
+    if (this.tr) this.tickTransition(S, cam);
+    const need = this.needList(S), keys = new Set(need.map(d => d.key));
     let built = 0;
-    for (const i of need) if (!this.blocks.has(i) && built < budget) { this.blocks.set(i, this.buildBlock(i)); built++; }
-    for (const [i, b] of this.blocks) if (!need.has(i) && !(this.blocks.size <= need.size)) { if (b.children.includes(this.doorMesh)) this.doorMesh = null; this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(i); }
+    for (const d of need) if (!this.blocks.has(d.key) && built < budget) { this.blocks.set(d.key, this.buildBlock(d)); built++; }
+    for (const [k, b] of this.blocks) if (!keys.has(k) && !(this.blocks.size <= keys.size)) { if (b.children.includes(this.doorMesh)) this.doorMesh = null; this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); this.blocks.delete(k); }
     return built;
   }
-  ready(S) { // todos os blocos próximos já existem?
-    for (let i = Math.floor((S - 150) / 120) - 1; i <= Math.floor((S + this.ahead + 20) / 120) + 1; i++) {
-      const [a, b] = this.range(i); if (b > S - 130 && a < S + this.ahead && !this.blocks.has(i)) return false;
-    } return true;
+  needList(S) {
+    const out = [], lo = S - 130, hi = S + this.ahead, tr = this.tr;
+    const scenes = tr ? [[tr.from, null, tr.seam], [tr.to, tr.seam, null]] : [[this.scn, null, null]];
+    for (const [sc, s0, s1] of scenes) {
+      const cf = sc.kind === 'city' || sc.kind === 'town';
+      for (let i = Math.floor((lo - 150) / 120) - 1; i <= Math.floor((hi + 20) / 120) + 1; i++) {
+        let a, b; if (cf) { a = crossC(i - 1) + GAP; b = crossC(i) - GAP; } else { a = i * 120; b = a + 120; }
+        if (s0 != null && b <= s0) continue; if (s1 != null && a >= s1) continue; if (s0 != null && a < s0) a = s0;
+        if (b > lo && a < hi) out.push({ key: sc.id + ':' + i, sc, i, a, b });
+      }
+    }
+    return out;
+  }
+  ready(S) { return this.needList(S).every(d => this.blocks.has(d.key)); }
+
+  /* ----- transição contínua: o cenário novo vai nascendo à frente, o antigo fica para trás ----- */
+  envSnap() { const f = this.scene.fog; return { fc: f.color.clone(), fn: f.near, ff: f.far, hs: this.hemi.color.clone(), hg: this.hemi.groundColor.clone(), hi: this.hemi.intensity, sc: this.sun.color.clone(), si: this.sun.intensity, em: this.mTex.emissiveIntensity, se: this.mSign.emissiveIntensity, gr: this.ground.material.color.clone() }; }
+  beginTransition(id, nTo, S, onHalf) {
+    if (this.tr) this.finishTransition();
+    const from = this.scn, to = SCN[id], nFrom = this.night, x = S + this.ahead + 5; let seam;
+    if (from.kind === 'city' || from.kind === 'town') { let i = Math.floor(x / 120) - 1; while (crossC(i) + GAP <= x) i++; seam = crossC(i) + GAP; } else seam = (Math.floor(x / 120) + 1) * 120;
+    const A = this.envSnap();
+    this.scn = to; this.night = null; this.setNight(nTo); const B = this.envSnap();
+    this.scn = from; this.night = null; this.setNight(nFrom);
+    this.tr = { from, to, seam, A, B, nTo, half: false, onHalf, sea: from.kind === 'beach' ? [-1e9, seam] : to.kind === 'beach' ? [seam, 1e9] : null };
+  }
+  resetGround() { const c = this.ground.geometry.attributes.color; c.array.fill(1); c.needsUpdate = true; }
+  tickTransition(S, cam) {
+    const t = this.tr, k = x => x * x * (3 - 2 * x), p = k(clamp((S - (t.seam - 90)) / 180, 0, 1)), L = (a, b) => a + (b - a) * p, f = this.scene.fog;
+    if (p >= .5 && !t.half) {
+      t.half = true; this.scn = t.to; this.road.material.map = this.roadFor(t.to); this.road.material.needsUpdate = true;
+      this.cross = t.to.kind === 'city' || t.to.kind === 'town'; this.skyMat.visible = t.to.kind === 'city' || t.to.kind === 'bridge';
+      this.night = null; this.setNight(t.nTo); t.onHalf && t.onHalf();
+    }
+    f.color.copy(t.A.fc).lerp(t.B.fc, p); f.near = L(t.A.fn, t.B.fn); f.far = L(t.A.ff, t.B.ff);
+    this.hemi.color.copy(t.A.hs).lerp(t.B.hs, p); this.hemi.groundColor.copy(t.A.hg).lerp(t.B.hg, p); this.hemi.intensity = L(t.A.hi, t.B.hi);
+    this.sun.color.copy(t.A.sc).lerp(t.B.sc, p); this.sun.intensity = L(t.A.si, t.B.si); this.mTex.emissiveIntensity = L(t.A.em, t.B.em); this.mSign.emissiveIntensity = L(t.A.se, t.B.se);
+    // chão: cada faixa do terreno tem a cor do cenário daquele trecho
+    this.ground.material.color.set('#ffffff'); const col = this.ground.geometry.attributes.color, tmp = new THREE.Color();
+    for (let r = 0; r <= 100; r++) { const s = -(cam.z + (r * 10 - 500)), q = k(clamp((s - t.seam + 25) / 50, 0, 1)); tmp.copy(t.A.gr).lerp(t.B.gr, q); col.setXYZ(r * 2, tmp.r, tmp.g, tmp.b); col.setXYZ(r * 2 + 1, tmp.r, tmp.g, tmp.b); }
+    col.needsUpdate = true;
+    // mar só no trecho de praia
+    if (t.sea) { const lo = Math.max(t.sea[0], S - 700), hi = Math.min(t.sea[1], S + 700), on = hi > lo + 1; this.sea.visible = this.foam.visible = on; if (on) { this.sea.scale.z = this.foam.scale.z = (hi - lo) / 1400; this.sea.position.z = this.foam.position.z = -(lo + hi) / 2; } }
+    if (S > t.seam + 140 && p >= 1) this.finishTransition();
+  }
+  finishTransition() {
+    const t = this.tr; if (!t) return; this.tr = null;
+    this.scn = t.to; this.cross = t.to.kind === 'city' || t.to.kind === 'town'; this.skyMat.visible = t.to.kind === 'city' || t.to.kind === 'bridge';
+    this.sea.visible = this.foam.visible = t.to.kind === 'beach'; this.sea.scale.z = this.foam.scale.z = 1;
+    this.road.material.map = this.roadFor(t.to); this.road.material.needsUpdate = true;
+    this.resetGround(); this.night = null; this.setNight(t.nTo);
   }
 
-  buildBlock(i) {
-    const [a, b] = this.range(i), kind = this.scn.kind;
+  buildBlock(d) {
+    const ks = this.scn, kc = this.cross; this.scn = d.sc; this.cross = d.sc.kind === 'city' || d.sc.kind === 'town';
+    try { return this.buildBlockIn(d.i, d.a, d.b); } finally { this.scn = ks; this.cross = kc; }
+  }
+  buildBlockIn(i, a, b) {
+    const kind = this.scn.kind;
     const B = { tex: new MB(true), flat: new MB(), decal: new MB(), glow: new MB(), pool: new MB(true), sign: new MB(true), lamps: new MB(), defs: [], stops: [], marks: [] };
     if (this.cross) {
       [1, -1].forEach(sg => { const c = this.ctx(B, sg, i); this.lots(c, a, b); if (kind === 'city') this.back(c, a, b); this.furniture(c, a, b); });
