@@ -3,7 +3,7 @@ import { MB, rnd, rnd2, mod, clamp } from './util.js';
 import { windowTex, signAtlas, signUV, roadTex, radialTex, skyTex, skylineTex, WIN_TILE } from './tex.js';
 import { buildCar, CAR_COLORS } from './actors.js';
 import { natureBlock } from './nature.js';
-import { sig, STOP } from './lights.js';
+import { sig, STOP, hasSig } from './lights.js';
 import { ROUTE, styleAt, STATIONS } from './route.js';
 const IV = { house: [0, .34], apt: [.34, .56], shop: [.56, .76], school: [.76, .81], hospital: [.81, .85], market: [.85, .91], church: [.91, .94] };
 const MIX = { casas: [['house', .62], ['shop', .2], ['apt', .08], ['school', .03], ['market', .04], ['church', .03]], comercio: [['shop', .5], ['apt', .18], ['market', .1], ['house', .1], ['school', .04], ['church', .03], ['hospital', .05]], predios: [['apt', .6], ['shop', .2], ['house', .08], ['hospital', .05], ['school', .04], ['church', .03]] };
@@ -87,7 +87,7 @@ export class World {
   }
   /** troca de cenário (limpa os blocos; a cena se reconstrói ao redor) */
   setScene(id, night) {
-    this.tr = null; this.resetGround(); this.sea.scale.z = this.foam.scale.z = 1;
+    this.tr = null; this.spShift = 0; this.resetGround(); this.sea.scale.z = this.foam.scale.z = 1;
     this.scn = SCN[id]; this.road.material.map = this.roadFor(this.scn); this.road.material.needsUpdate = true;
     this.blocks.forEach(b => { this.scene.remove(b); b.traverse(o => o.geometry && o.geometry.dispose()); }); this.blocks.clear(); this.doorMesh = null;
     const k = this.scn.kind; this.sea.visible = this.foam.visible = k === 'beach';
@@ -163,6 +163,7 @@ export class World {
     const A = this.envSnap();
     this.scn = to; this.night = null; this.setNight(nTo); const B = this.envSnap();
     this.scn = from; this.night = null; this.setNight(nFrom);
+    this.spShift = 0; if (to.special) { const cf = to.kind === 'city' || to.kind === 'town'; let i0 = Math.floor(seam / 120) - 2; if (cf) { while (crossC(i0) - GAP <= seam) i0++; } else i0 = Math.ceil(seam / 120); this.spShift = i0 + 1 - to.special.block; }
     this.tr = { from, to, seam, A, B, nTo, half: false, onHalf, sea: from.kind === 'beach' ? [-1e9, seam] : to.kind === 'beach' ? [seam, 1e9] : null };
   }
   resetGround() { const c = this.ground.geometry.attributes.color; c.array.fill(1); c.needsUpdate = true; }
@@ -217,7 +218,9 @@ export class World {
   marksList() { const r = []; this.blocks.forEach(g => (g.marks || []).forEach(m => r.push(m))); return r; }
   metro(B, s, st, bi) {
     const c = this.ctx(B, 1, bi), F = B.flat; c.bx(F, -1.7, -.3, s - 1.7, s + 1.7, 0, 3.0, '#2b4a8a'); c.bx(F, -1.9, -.2, s - 1.9, s + 1.9, 3.0, 3.25, '#1d4fa3'); c.bx(F, -1.74, -1.7, s - .9, s + .9, 0, 2.2, '#15233f');
-    c.sign(s - 1.4, s + 1.4, -1.76, 2.3, 2.95, 12); B.stops.push({ s, cat: 'metro', name: st.name, st });
+    c.sign(s - 1.4, s + 1.4, -1.76, 2.3, 2.95, 12); B.stops.push({ s, cat: 'metro', name: st.name, st }); B.marks.push({ s, name: st.name });
+    // pilar azul alto com placa METRÔ iluminada, visível de longe (dos dois lados da estação)
+    for (const d of [0, -26]) { const ss = s + d; c.bx(F, -1.4, -.8, ss - .3, ss + .3, 0, 11, '#1d4fa3'); c.bx(B.glow, -2.3, -1.6, ss - 2.6, ss + 2.6, 8.0, 11.0, '#cfe3ff', { sides: false }); c.sign(ss - 2.5, ss + 2.5, -2.32, 8.1, 10.9, 12); }
   }
 
   ctx(B, sgn, bi) {
@@ -234,7 +237,7 @@ export class World {
 
   lots(c, a, b) {
     const sp = this.scn.special;
-    if (sp && c.sgn > 0 && c.bi === sp.block) { this[sp.type](c, a, a + sp.len); c.B.marks.push({ s: a + sp.len / 2, name: this.scn.name }); this.lotsSeg(c, a + sp.len, b); } else if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
+    if (sp && c.sgn > 0 && c.bi === sp.block + (this.spShift || 0)) { this[sp.type](c, a, a + sp.len); c.B.marks.push({ s: a + sp.len / 2, name: this.scn.name }); this.lotsSeg(c, a + sp.len, b); } else if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
   }
   lotsSeg(c, a, b) {
     const { sgn, bi } = c, seedB = bi * 101 + (sgn > 0 ? 1 : 2);
@@ -460,8 +463,7 @@ export class World {
     // faixa tracejada no centro da rua lateral
     for (let x = 9; x < 69; x += 6) { q(x, x + 3, c - .08, c + .08, .02, '#f3f1f6'); q(-x - 3, -x, c - .08, c + .08, .02, '#f3f1f6'); }
     // linhas de retenção + semáforos (carros, bicicletas e pedestres)
-    q(-2.5, 3.25, c - STOP - .2, c - STOP + .2, .026, '#f5f3f8'); q(-5.45, -2.55, c + STOP - .2, c + STOP + .2, .026, '#f5f3f8');
-    this.signals(B, c);
+    if (hasSig(bi)) { q(-2.5, 3.25, c - STOP - .2, c - STOP + .2, .026, '#f5f3f8'); q(-5.45, -2.55, c + STOP - .2, c + STOP + .2, .026, '#f5f3f8'); this.signals(B, c); }
     // faixa de pedestre antes e depois do cruzamento (na rua principal)
     [[c - 8.4, c - 5.4], [c + 5.4, c + 8.4]].forEach(([s0, s1]) => { for (let x = -5.1; x < 3.1; x += 1) q(x, x + .5, s0, s1, .025, '#f5f3f8'); });
   }

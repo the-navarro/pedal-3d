@@ -5,7 +5,7 @@ import { Traffic } from './traffic.js';
 import { setActorNight } from './actors.js';
 import { clamp } from './util.js';
 import { G, add as addMoney, fine, brl, onChange } from './state.js';
-import { sig, STOP } from './lights.js';
+import { sig, STOP, hasSig } from './lights.js';
 import { crossC } from './world.js';
 import { Garage } from './garage.js';
 import { Game, palFromEquip } from './game.js';
@@ -22,14 +22,14 @@ const P = loadPrefs();
 const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'ibira', 'masp', 'se', 'teatro', 'ponte', 'urban', 'night'];
 let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
 let view = Q.get('view') || P.view || 'first', night = Q.has('night') ? Q.get('night') === '1' : !!P.nightAll;
-let mirror = Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
+let mirror = EMBED ? 0 : Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
 
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let dpr = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(70, 1, .08, 520);
+const camera = new THREE.PerspectiveCamera(70, 1, .3, 420);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
 const traffic = new Traffic(scene);
 const garage = new Garage(scene, world, traffic, t => banner(t));
@@ -63,8 +63,12 @@ function buildCockpit(pal) {
 
 const marksSeen = new Set(); let markT = 0;
 function metroTrip(dest, km) {
-  const f = $('fade'); f.querySelector('span').innerHTML = '🚇 ' + dest.line + '<br>Viajando até ' + dest.name + '…'; f.classList.add('on');
-  setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 2600);
+  const f = $('fade'), sp = f.querySelector('span'); f.classList.add('metro', 'on');
+  sp.innerHTML = '<div class="mt-train">🚇</div>⬇️ Descendo para a plataforma…';
+  setTimeout(() => { sp.innerHTML = '<div class="mt-train go">🚇💨</div>' + dest.line + '<br>Rumo a ' + dest.name; }, 900);
+  setTimeout(() => { sp.innerHTML = '<div class="mt-train">🚉</div>Chegando em ' + dest.name + '<br>⬆️ Subindo para a rua…'; }, 2600);
+  setTimeout(() => { f.classList.remove('metro'); }, 3500);
+  setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 3300);
 }
 Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED });
 function announceMarks() {
@@ -132,7 +136,7 @@ function hud() {
 function poiHud() {
   const el = $('poi'); if (!el) return; const fm = m => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m'; let t = [];
   if (scene_id === 'route') { const st = STATIONS.find(x => x.m > S - 15); if (st) t.push('🚇 ' + st.name.replace('Estação ', 'Metrô ') + ' · ' + fm(st.m - S)); }
-  if (world.cross && phase === 'ride') for (let i = Math.floor(S / 120) - 1; i <= Math.floor(S / 120) + 2; i++) { const c = crossC(i); if (c > S + 6) { t.push('🚦 semáforo em ' + fm(c - S)); break; } }
+  if (world.cross && phase === 'ride') for (let i = Math.floor(S / 120) - 1; i <= Math.floor(S / 120) + 2; i++) { const c = crossC(i); if (c > S + 6 && hasSig(i)) { t.push('🚦 semáforo em ' + fm(c - S)); break; } }
   el.textContent = t.join(' · ');
 }
 const banner = (txt) => { const b = $('banner'); b.textContent = txt; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 2800); };
@@ -194,7 +198,7 @@ function frame(now) {
     const me = traffic.me.group, first = view === 'first' && phase === 'ride' && !window.__camOverride;
     if (!cockMesh) buildCockpit(palFromEquip().pal);
     cockpit.visible = first; if (first) cockpit.position.set(LN.user, camera.position.y, -S);
-    const mm = mirror && phase === 'ride'; mirrorFP.visible = mm && first; mirrorSide.visible = mm && !first;
+    const mm = !!mirror && phase === 'ride'; mirrorFP.visible = mm && first; mirrorSide.visible = mm && !first;
     if (!first && mirrorSide.parent !== me) { me.add(mirrorSide); mirrorSide.position.set(.34, 1.25, .3); mirrorSide.rotation.set(.1, Math.PI - .5, 0, 'YXZ'); mirrorSide.scale.setScalar(.9); }
     if (mm && frame.n % 2 === 0) {
       const was = me.visible, cw = cockpit.visible; me.visible = false; cockpit.visible = false; mirrorFP.visible = mirrorSide.visible = false;

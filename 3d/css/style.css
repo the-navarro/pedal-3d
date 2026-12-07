@@ -67,3 +67,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 #mirror,#mirror-lbl{display:none!important}
 .embed #bar{position:fixed;bottom:12px}.embed.ui #bar{bottom:86px}
 #poi{bottom:auto!important;top:104px!important}
+
+.fade.metro{background:linear-gradient(#070b24,#12224f);transition:opacity .5s;overflow:hidden}
+.fade.metro::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 60px,rgba(120,170,255,.28) 60px 64px);animation:mtl .5s linear infinite}
+.fade.metro::after{content:"";position:absolute;left:0;right:0;top:56%;height:6px;background:#e5e9ff;box-shadow:0 0 18px #9bb6ff}
+.fade.metro span{position:relative;z-index:2;text-align:center;line-height:1.6}
+.mt-train{font-size:56px;display:block;animation:mtb .5s ease-in-out infinite alternate}.mt-train.go{animation:mtg 1.6s linear infinite}
+@keyframes mtl{to{background-position:-64px 0}}@keyframes mtb{to{transform:translateY(-6px)}}@keyframes mtg{0%{transform:translateX(-120px)}100%{transform:translateX(120px)}}
