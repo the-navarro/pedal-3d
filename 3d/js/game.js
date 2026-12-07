@@ -1,0 +1,187 @@
+import { achList, achTotal } from './extras.js';
+import * as THREE from 'three';
+import { G, add, fine, save, brl } from './state.js';
+import { STATIONS, streetAt } from './route.js';
+import { FEMALE } from './actors.js';
+import { rnd } from './util.js';
+
+const $ = id => document.getElementById(id);
+const rint = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
+const pickR = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- catálogo ---------- */
+export const ITEMS = [
+  ...[['Top azul', '#6fb7ff'], ['Top amarelo', '#ffd66b'], ['Top verde', '#7ddfaa'], ['Top laranja', '#ff9a6b'], ['Top branco', '#ffffff'], ['Top lilás', '#b79cff']].map(([n, c], i) => ({ id: 'top' + i, cat: 'top', name: n, price: 28 + i * 2, col: c, emoji: '👚' })),
+  ...[['Legging preta', '#3a3640'], ['Legging marinho', '#2f3b66'], ['Legging verde', '#1f6e5a'], ['Legging jeans', '#506080'], ['Legging vinho', '#6a2f5e']].map(([n, c], i) => ({ id: 'leg' + i, cat: 'legs', name: n, price: 35 + i * 3, col: c, emoji: '👖' })),
+  ...[['Capacete rosa', '#ffd1e6', '#ff8fc6'], ['Capacete azul', '#cfe8ff', '#6fb7ff'], ['Capacete amarelo', '#fff2b0', '#ffc233'], ['Capacete verde', '#d8f5d0', '#4fbf7a'], ['Capacete preto', '#4a4452', '#ff8fc6']].map(([n, c, c2], i) => ({ id: 'hel' + i, cat: 'helmet', name: n, price: 45 + i * 5, col: c, col2: c2, emoji: '⛑️' })),
+  ...[['Bike azul', '#6ab8f0'], ['Bike amarela', '#f0c14a'], ['Bike verde', '#7bd4a0'], ['Bike lilás', '#a98af0'], ['Bike branca', '#e8e8f0']].map(([n, c], i) => ({ id: 'bik' + i, cat: 'bike', name: n, price: 140 + i * 15, col: c, emoji: '🚲' })),
+  { id: 'cesta', cat: 'basket', name: 'Cestinha de vime', price: 40, emoji: '🧺' }
+];
+const CATN = { top: 'Tops', legs: 'Calças', helmet: 'Capacetes', bike: 'Bikes', basket: 'Cestinha' };
+export const FOOD = [
+  { id: 'agua', name: 'Água', price: 3, en: 8, emoji: '💧', cats: ['farmacia', 'suco', 'lanche', 'mercado', 'shopping'] },
+  { id: 'suco', name: 'Suco de laranja', price: 7, en: 16, emoji: '🍊', cats: ['suco', 'lanche', 'shopping', 'mercado'] },
+  { id: 'coco', name: 'Água de coco', price: 8, en: 14, emoji: '🥥', cats: ['suco'] },
+  { id: 'pao', name: 'Pão de queijo', price: 5, en: 14, emoji: '🧀', cats: ['lanche', 'shopping'] },
+  { id: 'cafe', name: 'Café com leite', price: 6, en: 10, emoji: '☕', cats: ['lanche', 'shopping'] },
+  { id: 'lanche', name: 'Lanche natural', price: 14, en: 36, emoji: '🥪', cats: ['lanche', 'shopping', 'mercado'] },
+  { id: 'acai', name: 'Açaí', price: 16, en: 32, emoji: '🍇', cats: ['suco', 'shopping'] },
+  { id: 'fruta', name: 'Fruta', price: 4, en: 12, emoji: '🍌', cats: ['mercado', 'suco'] }
+];
+const CAT_NAME = { lanche: 'Lanchonete', suco: 'Sucos', roupas: 'Loja de roupas', bike: 'Bike Shop', farmacia: 'Farmácia', mercado: 'Mercado', shopping: 'Shopping', metro: 'Metrô' };
+const SHOP_ITEMS = { roupas: ['top', 'legs', 'helmet'], bike: ['bike', 'basket', 'helmet'], shopping: ['top', 'legs', 'helmet', 'bike', 'basket'], online: ['top', 'legs', 'helmet', 'bike', 'basket'] };
+
+export function palFromEquip() {
+  const p = Object.assign({}, FEMALE), ex = {}, E = G.equip, f = id => ITEMS.find(i => i.id === id);
+  if (E.top && f(E.top)) p.top = f(E.top).col; if (E.legs && f(E.legs)) p.legs = f(E.legs).col;
+  if (E.helmet && f(E.helmet)) { p.helmet = f(E.helmet).col; p.helmetStripe = f(E.helmet).col2; } if (E.bike && f(E.bike)) p.bike = f(E.bike).col;
+  if (E.basket) ex.basket = true; return { pal: p, extras: ex };
+}
+
+/* ---------- apps de entrega ---------- */
+export const APPS = {
+  ml: { name: 'Mercado Livre', col: '#ffe600', fg: '#2d2d2d', base: 5.5, km: 3.4, pick: ['Hub Mercado Livre', 'Agência parceira', 'Ponto de coleta'], what: 'pacote' },
+  shopee: { name: 'Shopee', col: '#ee4d2d', fg: '#fff', base: 4.8, km: 3.0, pick: ['Ponto Shopee', 'Centro de envios', 'Loja parceira'], what: 'encomenda' },
+  ifood: { name: 'iFood', col: '#ea1d2c', fg: '#fff', base: 4.2, km: 2.6, pick: ['Pizzaria Bella Massa', 'Hamburgueria do Zé', 'Padaria Pão Quente', 'Açaí da Praça', 'Restaurante Sabor Caseiro'], what: 'pedido de comida' },
+  uber: { name: 'Uber Entrega', col: '#111111', fg: '#fff', base: 6.0, km: 3.2, pick: ['Farmácia Saúde', 'Floricultura Rosa', 'Mercadinho Central', 'Papelaria Bom Traço'], what: 'entrega' },
+  n99: { name: '99 Entrega', col: '#ffcc00', fg: '#222', base: 5.0, km: 3.0, pick: ['Loja de Presentes', 'Confeitaria Doce Vida', 'Farmácia Popular', 'Autopeças Lima'], what: 'entrega' },
+  keeta: { name: 'Keeta', col: '#ffd100', fg: '#222', base: 3.9, km: 2.5, pick: ['Sushi Kawai', 'Lanches da Vila', 'Marmitaria da Dona Rita', 'Sorveteria Gelato'], what: 'pedido' }
+};
+const STREETS = ['Rua das Flores', 'Rua Santa Clara', 'Av. Brasil', 'Rua do Comércio', 'Rua Bela Vista', 'Rua São Jorge', 'Rua das Palmeiras'];
+
+export const Game = {
+  energy: 100, online: null, offer: null, order: null, offerT: 0, panelOpen: false, ctx: null,
+  init(scene, ctx) {
+    this.ctx = ctx;
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ec7fbf', transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false });
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, 22, 12, 1, true).translate(0, 11, 0), mat), new THREE.Mesh(new THREE.TorusGeometry(1.1, .1, 6, 20).rotateX(Math.PI / 2).translate(0, .15, 0), mat), new THREE.Mesh(new THREE.OctahedronGeometry(.6), mat));
+    g.children[2].position.y = 3.2; g.visible = false; scene.add(g); this.marker = g; this.markerMat = mat;
+    document.addEventListener('click', e => this.click(e));
+    $('b-phone').onclick = () => this.phone(); $('b-shop').onclick = () => this.shop('online'); $('b-act').onclick = () => this.act();
+  },
+  /* ----- painel ----- */
+  open(html) { const p = $('panel'); p.innerHTML = '<div class="card">' + html + '</div>'; p.hidden = false; this.panelOpen = true; },
+  close() { $('panel').hidden = true; this.panelOpen = false; this.view = null; },
+  click(e) {
+    const b = e.target.closest('[data-g]'); if (!b) return; const [a, v] = b.dataset.g.split(':');
+    if (a === 'close') this.close();
+    else if (a === 'phone') this.phone();
+    else if (a === 'app') this.app(v);
+    else if (a === 'online') { this.online = v; this.offerT = 3 + Math.random() * 3; this.app(v); }
+    else if (a === 'offline') { this.online = null; this.offer = null; this.hideOffer(); this.app(v); }
+    else if (a === 'accept') this.accept();
+    else if (a === 'refuse') { this.offer = null; this.hideOffer(); this.offerT = 4 + Math.random() * 4; }
+    else if (a === 'cancel') { this.order = null; this.marker.visible = false; this.ctx.banner('Corrida cancelada'); this.phone(); }
+    else if (a === 'shop') this.shop(v);
+    else if (a === 'buy') this.buy(v);
+    else if (a === 'eat') this.eat(v);
+    else if (a === 'wear') this.wear(v);
+    else if (a === 'bag') this.bag();
+    else if (a === 'metro') this.metroGo(+v);
+  },
+  /* ----- celular ----- */
+  phone() {
+    this.view = 'phone';
+    const apps = Object.entries(APPS).map(([k, a]) => '<button class="app" data-g="app:' + k + '" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + (this.online === k ? '<small>● online</small>' : '') + '</button>').join('');
+    this.open('<div class="ph-top"><b>📱 Celular</b><span>' + brl(G.money) + ' · ⚡' + Math.round(this.energy) + '%</span><button data-g="close">✕</button></div><div class="apps">' + apps +
+      '<button class="app" data-g="shop:online" style="background:#a78bfa;color:#fff">🛍️ Loja<small>itens para você e a bike</small></button><button class="app" data-g="bag:" style="background:#7be0a8;color:#0d3d27">🎒 Meus itens</button></div>' +
+      '<p class="hint">Entregas feitas: ' + G.delivered + ' · Ganhos totais: ' + brl(G.earned) + ' · Multas: ' + brl(G.fines) + '</p><p class="hint">🏆 Conquistas (' + achList().length + '/' + achTotal() + '): ' + (achList().join(' · ') || 'ainda nenhuma — pedale!') + '</p>');
+  },
+  app(k) {
+    this.view = 'app:' + k; const a = APPS[k], on = this.online === k;
+    let body;
+    if (this.order && this.order.app === k) body = this.orderHtml();
+    else if (this.order) body = '<p>Você já está em uma corrida em outro app.</p>';
+    else if (on) body = '<div class="spin">📡</div><p>Procurando entregas perto de você…</p><p class="hint">Pare ou pedale: as ofertas aparecem aqui em cima da tela.</p><button class="btn" data-g="offline:' + k + '">Ficar offline</button>';
+    else body = '<p>Fique online para receber ofertas de ' + a.what + '.</p><button class="btn go" data-g="online:' + k + '">Ficar online</button>';
+    this.open('<div class="ph-top" style="background:' + a.col + ';color:' + a.fg + '"><button data-g="phone" style="color:' + a.fg + '">‹</button><b>' + a.name + '</b><button data-g="close" style="color:' + a.fg + '">✕</button></div><div class="body">' + body + '</div>');
+  },
+  orderHtml() {
+    const o = this.order, d = Math.max(0, Math.round(o.target - this.ctx.S()));
+    return '<div class="offer"><b>' + (o.stage === 0 ? '📍 Retirar' : '🏠 Entregar') + '</b><br>' + (o.stage === 0 ? o.pickup : o.drop) + '<br><small>' + d + ' m · ' + brl(o.value) + '</small></div><p class="hint">Pare a bike perto do ponto (pilar brilhante) e toque no botão verde.</p><button class="btn" data-g="cancel:">Cancelar corrida</button>';
+  },
+  /* ----- ofertas ----- */
+  makeOffer() {
+    const k = this.online, a = APPS[k], S = this.ctx.S(), dp = rint(180, 480), km = rint(5, 14) / 10 + Math.random() * .6;
+    const sDrop = S + dp + km * 1000 * .55 + 120, scn = this.ctx.scene();
+    const st = scn === 'route' ? streetAt(sDrop).cur : pickR(STREETS);
+    this.offer = { app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 1.6 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop };
+    const o = $('offer'); o.hidden = false; o.style.borderColor = a.col;
+    o.innerHTML = '<div class="oh" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + ' · nova entrega</div><div class="ob"><b>' + brl(this.offer.value) + '</b> · ' + this.offer.km.toFixed(1).replace('.', ',') + ' km<br>📍 ' + this.offer.pickup + ' (' + dp + ' m)<br>🏠 ' + this.offer.drop + '</div><div class="oc"><button data-g="refuse:">Recusar</button><button class="ok" data-g="accept:">Aceitar</button></div>';
+    this.offerLife = 14;
+  },
+  hideOffer() { $('offer').hidden = true; },
+  accept() {
+    const f = this.offer; if (!f) return; this.order = { app: f.app, pickup: f.pickup, drop: f.drop, value: f.value, stage: 0, target: f.sPick, sDrop: f.sDrop };
+    this.offer = null; this.hideOffer(); this.markerMat.color.set(APPS[f.app].col === '#111111' ? '#ffffff' : APPS[f.app].col); this.ctx.banner('✅ Corrida aceita! Vá até ' + f.pickup);
+    if (this.view && this.view.startsWith('app')) this.app(f.app);
+  },
+  /* ----- paradas ----- */
+  nearInfo() {
+    const S = this.ctx.S(), o = this.order;
+    if (o && Math.abs(o.target - S) < 9) return { kind: 'order', label: o.stage === 0 ? '📦 Retirar pedido' : '🏠 Entregar pedido' };
+    const st = this.ctx.world.stopNear(S, 8); if (!st) return null;
+    return st.cat === 'metro' ? { kind: 'metro', label: '🚇 Entrar no ' + st.name.replace('Estação ', 'metrô: '), st } : { kind: 'shop', label: '🛒 Parar: ' + st.name, st };
+  },
+  act() {
+    const n = this.nearInfo(); if (!n) return;
+    if (this.ctx.speed() > 1.2) { this.ctx.banner('✋ Pare a bike primeiro (use −)'); return; }
+    if (n.kind === 'order') this.orderStep(); else if (n.kind === 'metro') this.metro(n.st); else this.shop(n.st.cat, n.st.name);
+  },
+  orderStep() {
+    const o = this.order;
+    if (o.stage === 0) { o.stage = 1; o.target = o.sDrop; this.ctx.banner('📦 Pedido retirado! Entregue em ' + o.drop); }
+    else { const tip = Math.random() < .3 ? Math.round(Math.random() * 400) / 100 : 0; add(o.value + tip); G.delivered++; save(); this.ctx.banner('💰 Entrega concluída: +' + brl(o.value + tip) + (tip ? ' (gorjeta ' + brl(tip) + ')' : '')); this.order = null; this.marker.visible = false; this.offerT = 5 + Math.random() * 4; }
+  },
+  /* ----- lojas ----- */
+  shop(cat, name) {
+    this.view = 'shop:' + cat; this.shopCat = cat; this.shopName = name || (cat === 'online' ? 'Loja do ciclista' : CAT_NAME[cat]);
+    const food = FOOD.filter(f => f.cats.includes(cat)), cats = SHOP_ITEMS[cat] || [];
+    let h = '<div class="ph-top"><b>🛒 ' + this.shopName + '</b><span>' + brl(G.money) + '</span><button data-g="close">✕</button></div><div class="body">';
+    if (food.length) h += '<h4>Para comer e beber</h4><div class="grid">' + food.map(f => '<button class="it" data-g="eat:' + f.id + '"><span>' + f.emoji + '</span>' + f.name + '<small>' + brl(f.price) + ' · +' + f.en + '⚡</small></button>').join('') + '</div>';
+    cats.forEach(c => { h += '<h4>' + CATN[c] + '</h4><div class="grid">' + ITEMS.filter(i => i.cat === c).map(i => {
+      const own = G.owned.includes(i.id); return '<button class="it ' + (own ? 'own' : '') + '" data-g="' + (own ? 'wear' : 'buy') + ':' + i.id + '"><span style="' + (i.col ? 'color:' + i.col : '') + '">' + i.emoji + '</span>' + i.name + '<small>' + (own ? (G.equip[i.cat] === i.id ? '✔ vestindo' : 'Vestir') : brl(i.price)) + '</small></button>';
+    }).join('') + '</div>'; });
+    h += '</div>'; this.open(h);
+  },
+  eat(id) {
+    const f = FOOD.find(x => x.id === id); if (G.money < f.price) { this.ctx.banner('Dinheiro insuficiente 😕'); return; }
+    add(-f.price); this.energy = Math.min(100, this.energy + f.en); this.ctx.banner(f.emoji + ' ' + f.name + ': +' + f.en + '⚡ energia'); this.shop(this.shopCat, this.shopName);
+  },
+  buy(id) {
+    const it = ITEMS.find(x => x.id === id); if (G.money < it.price) { this.ctx.banner('Dinheiro insuficiente 😕'); return; }
+    add(-it.price); G.owned.push(id); G.equip[it.cat] = id; save(); this.ctx.dress(); this.ctx.banner('🛍️ ' + it.name + ' comprado e vestido!'); this.shop(this.shopCat, this.shopName);
+  },
+  wear(id) { const it = ITEMS.find(x => x.id === id); G.equip[it.cat] = G.equip[it.cat] === id && it.cat !== 'top' ? null : id; save(); this.ctx.dress(); this.shop(this.shopCat, this.shopName); },
+  bag() {
+    this.view = 'bag'; const mine = ITEMS.filter(i => G.owned.includes(i.id));
+    this.open('<div class="ph-top"><button data-g="phone">‹</button><b>🎒 Meus itens</b><button data-g="close">✕</button></div><div class="body">' + (mine.length ? '<div class="grid">' + mine.map(i => '<button class="it own" data-g="wear:' + i.id + '"><span style="color:' + (i.col || '#a78bfa') + '">' + i.emoji + '</span>' + i.name + '<small>' + (G.equip[i.cat] === i.id ? '✔ vestindo (toque p/ tirar)' : 'Vestir') + '</small></button>').join('') + '</div>' : '<p>Você ainda não comprou nada. Faça entregas e compre itens na loja! 🛍️</p>') + '</div>');
+  },
+  /* ----- metrô ----- */
+  metro(st) {
+    const here = STATIONS.find(s => s.name === st.name), S = this.ctx.S(), next = STATIONS.filter(s => s.m > here.m + 500);
+    this.view = 'metro';
+    this.open('<div class="ph-top" style="background:#1d4fa3;color:#fff"><b>🚇 ' + here.name + '</b><span>' + here.line + '</span><button data-g="close" style="color:#fff">✕</button></div><div class="body"><p>Corte caminho! Escolha a estação de destino (leva a bike junto):</p>' +
+      (next.length ? next.map(s => { const km = (s.m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100; return '<button class="it wide" data-g="metro:' + s.m + '"><span>🚇</span>' + s.name + '<small>' + s.line + ' · ' + km.toFixed(1).replace('.', ',') + ' km · ' + brl(price) + '</small></button>'; }).join('') : '<p>Esta é a última estação da rota.</p>') + '</div>');
+  },
+  metroGo(m) {
+    const here = STATIONS.reduce((a, s) => Math.abs(s.m - this.ctx.S()) < Math.abs(a.m - this.ctx.S()) ? s : a), dest = STATIONS.find(s => s.m === m), km = (m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100;
+    if (G.money < price) { this.ctx.banner('Dinheiro insuficiente para a passagem 😕'); return; }
+    add(-price); this.close(); this.order = null; this.marker.visible = false; this.ctx.metro(dest, km);
+  },
+  /* ----- laço do jogo ----- */
+  update(dt, S, vNow) {
+    this.energy = Math.max(0, this.energy - vNow * dt * .0042);
+    if (this.online && !this.order && !this.offer && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) this.makeOffer(); }
+    if (this.offer) { this.offerLife -= dt; if (this.offerLife <= 0) { this.offer = null; this.hideOffer(); this.offerT = 5; } }
+    const o = this.order;
+    if (o) {
+      if (S > o.target + 25) { this.ctx.banner('❌ Você passou do ponto! Corrida cancelada'); this.order = null; this.marker.visible = false; }
+      else { this.marker.visible = Math.abs(o.target - S) < 240; this.marker.position.set(5.4, 0, -o.target); this.marker.children[2].rotation.y += dt * 2; }
+    }
+    const oc = $('order'); if (o) { oc.hidden = false; oc.textContent = (o.stage === 0 ? '📦 Retirar: ' + o.pickup : '🏠 Entregar: ' + o.drop) + ' · ' + Math.max(0, Math.round(o.target - S)) + ' m · ' + brl(o.value); } else oc.hidden = true;
+    const n = this.nearInfo(), b = $('b-act'); b.hidden = !n || !this.ctx.ride(); if (n) b.textContent = n.label;
+    $('hud-money').textContent = brl(G.money) + ' · ⚡' + Math.round(this.energy) + '%';
+  },
+  maxKmh() { return this.energy <= 0 ? 10 : 45; }
+};

@@ -1,0 +1,183 @@
+import { Extras, grade } from './extras.js';
+import * as THREE from 'three';
+import { World, LN, SCN } from './world.js';
+import { Traffic } from './traffic.js';
+import { setActorNight } from './actors.js';
+import { clamp } from './util.js';
+import { G, add as addMoney, fine, brl, onChange } from './state.js';
+import { sig, STOP } from './lights.js';
+import { crossC } from './world.js';
+import { Garage } from './garage.js';
+import { Game, palFromEquip } from './game.js';
+import { FEMALE } from './actors.js';
+import { ROUTE, zoneAt, streetAt } from './route.js';
+
+const PREFS_KEY = 'pedal3d_prefs_v1';
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
+const savePrefs = o => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(Object.assign(loadPrefs(), o))); } catch (e) {} };
+const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const EMBED = Q.has('embed'); if (EMBED) document.body.classList.add('embed');
+const P = loadPrefs();
+
+const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'ibira', 'masp', 'se', 'teatro', 'ponte', 'urban', 'night'];
+let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
+let view = Q.get('view') || P.view || 'first', night = Q.has('night') ? Q.get('night') === '1' : !!P.nightAll;
+let mirror = Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s')) || 0, speed = Number(Q.get('v')) || 18, playing = !Q.has('pause'), T = 0, elapsed = 0;
+
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let dpr = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, .08, 520);
+const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
+const traffic = new Traffic(scene);
+const garage = new Garage(scene, world, traffic, t => banner(t));
+let phase = 'ride';
+function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); const e = palFromEquip(); garage.start(e.pal, e.extras); $('b-play').textContent = '⏳'; }
+function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; }
+const marksSeen = new Set(); let markT = 0;
+function metroTrip(dest, km) {
+  const f = $('fade'); f.querySelector('span').innerHTML = '🚇 ' + dest.line + '<br>Viajando até ' + dest.name + '…'; f.classList.add('on');
+  setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 2600);
+}
+Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen });
+function announceMarks() {
+  for (const m of world.marksList()) {
+    const k1 = m.name + m.s + 'a', k2 = m.name + m.s + 'b';
+    if (!marksSeen.has(k1) && S > m.s - 120 && S < m.s) { marksSeen.add(k1); banner('📍 Chegando: ' + m.name); }
+    if (!marksSeen.has(k2) && Math.abs(S - m.s) < 15) { marksSeen.add(k2); banner('🎉 ' + m.name + '!'); }
+  }
+}
+
+function applyScene(id, announce = true) {
+  scene_id = id; const sc = SCN[id]; if (sc.forceNight) night = true; else if (id !== 'night' && P.nightAll === undefined && !Q.has('night')) night = false;
+  world.setScene(id, night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙';
+  const k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town' || k === 'park', cross: world.cross }); if (sc.tour) { S = 0; marksSeen.clear(); }
+  savePrefs({ scene: id }); document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
+  lastZone = null; mall = S >= ROUTE.viaM; arrived = S >= ROUTE.total;
+  if (sc.route && S < 20 && !EMBED) startGarage(); else if (phase === 'garage') { phase = 'ride'; traffic.meLock = false; world.setDoor(0); }
+  if (announce) banner(sc.emoji + ' ' + sc.name); S = Math.max(S, 0);
+}
+function applyNight() { world.setNight(night); setActorNight(night); $('b-night').textContent = night ? '☀️' : '🌙'; }
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = w < h ? (view === 'first' ? 78 : 56) : (view === 'first' ? 62 : 46); camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200)); resize();
+
+const mm = v => String(Math.floor(v)).padStart(2, '0');
+let lastZone = null, mall = false, arrived = false;
+function routeUI() {
+  const on = !!SCN[scene_id].route, rb = $('route-bar'); rb.hidden = !on; if (!on) return;
+  const st = streetAt(S), z = zoneAt(S);
+  rb.innerHTML = '📍 ' + st.cur + ' · ' + z + (st.next ? '<br><small>Depois: ' + st.next + ' em ' + (st.dNext >= 1000 ? (st.dNext / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(10, Math.round(st.dNext / 10) * 10) + ' m') + '</small>' : '');
+  if (z !== lastZone) { if (lastZone) banner('📍 ' + z); lastZone = z; }
+  if (!mall && S >= ROUTE.viaM) { mall = true; banner('🛍️ Shopping Aricanduva'); }
+  if (!arrived && S >= ROUTE.total) { arrived = true; banner('🎉 Você chegou ao destino!'); }
+  $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' / ' + (ROUTE.total / 1000).toFixed(1).replace('.', ',') + ' km';
+}
+function rules(prevS) {
+  for (const e of traffic.rules(S, prevS, T)) {
+    fine(e.fine);
+    if (e.t === 'red') banner('🚦 Avançou o sinal vermelho! −' + brl(e.fine));
+    else { banner('🚑 Você atropelou um pedestre! −' + brl(e.fine)); vNow = 0; speed = 0; }
+  }
+}
+function sigHud() {
+  const el = $('sig'); if (!world.cross) { el.hidden = true; return; }
+  let best = null; for (let i = Math.floor(S / 120) - 1; i <= Math.floor(S / 120) + 3; i++) { const c = crossC(i), d = c - STOP - S; if (d > -3 && (!best || d < best.d)) best = { d, i }; }
+  if (!best) { el.hidden = true; return; } el.hidden = false; const st = sig(best.i, T).car;
+  el.innerHTML = '<i class="' + st + '"></i> ' + Math.max(0, Math.round(best.d)) + ' m';
+}
+function hud() {
+  $('hud-clock').textContent = mm(elapsed / 60) + ':' + mm(elapsed % 60);
+  $('hud-km').textContent = (S / 1000).toFixed(2).replace('.', ',') + ' km';
+  $('b-speed').textContent = Math.round(speed) + ' km/h' + (Math.abs(grade(S)) > .02 ? (grade(S) > 0 ? ' ▲' : ' ▼') + Math.round(Math.abs(grade(S)) * 100) + '%' : ''); routeUI(); sigHud(); 
+}
+const banner = (txt) => { const b = $('banner'); b.textContent = txt; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 2800); };
+
+$('b-slow').onclick = () => { speed = clamp(speed - 2, 0, 45); hud(); };
+$('b-fast').onclick = () => { speed = clamp(speed + 2, 0, Game.maxKmh()); hud(); };
+$('b-view').onclick = () => { view = view === 'first' ? 'side' : 'first'; savePrefs({ view }); resize(); banner(view === 'first' ? '1ª pessoa 👁' : 'Vista lateral 🚲'); };
+$('b-night').onclick = () => { night = !night; savePrefs({ nightAll: night }); applyNight(); };
+$('b-next').onclick = () => { applyScene(TOUR[(TOUR.indexOf(scene_id) + 1) % TOUR.length]); settle(); };
+$('b-scene').onclick = () => $('chips').classList.toggle('show');
+document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { applyScene(b.dataset.s); $('chips').classList.remove('show'); settle(); });
+function settle() { world.update(S, T, camera.position, 99); } // constrói tudo ao redor antes de mostrar
+const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
+function mirrorUI() { const el = $('mirror'); el.hidden = !mirror; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
+$('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
+$('b-reset').onclick = () => { if (SCN[scene_id].route) { startGarage(); return; } vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
+$('b-play').onclick = () => {
+  if (phase === 'garage') { garage.go(); return; } playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+function placeCamera(t) {
+  const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .004;
+  me.visible = view === 'side' || !!window.__camOverride;
+  if (window.__camOverride) return window.__camOverride(camera, S, traffic);
+  if (view === 'first') {
+    camera.position.set(LN.user, eye[1] + bob, -S - eye[2]);
+    camera.rotation.set(-.12, 0, Math.sin(traffic.myCrank) * .008, 'YXZ');
+  } else {
+    camera.position.set(LN.user + 3.9, 1.35, -S + .6);
+    camera.lookAt(LN.user, .95, -S - .2);
+  }
+}
+
+let last = performance.now(), slow = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  const prevS = S;
+  if (phase === 'garage') {
+    T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T); Game.update(0, S, 0);
+    if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; }
+    else $('b-play').textContent = garage.ready ? '▶ Sair' : '⏳';
+    if (phase === 'garage') garage.cam(camera, view); else placeCamera(T);
+    world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
+  }
+  if (!EMBED && speed > Game.maxKmh()) { speed = Game.maxKmh(); }
+  if (playing && !Game.panelOpen) { vNow = Math.max(0, vNow - grade(S) * 4 * dt * (vNow > .5 ? 1 : 0)); vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
+  traffic.update(S, T, dt, vNow, prevS);
+  if (dt > 0) rules(prevS);
+  world.updateSignals(T);
+  Game.update(dt, S, vNow); Extras.update(dt, S, vNow, camera); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
+  placeCamera(T); camera.rotateX(grade(S) * .9);
+  world.update(S, T, camera.position, 1);
+  renderer.render(scene, camera);
+  if (mirror) { // retrovisor: câmera olhando para trás (quem vem atrás de você)
+    const r = $('mirror').getBoundingClientRect(), H = window.innerHeight, me = traffic.me.group, was = me.visible; me.visible = false;
+    rearCam.fov = mirror === 2 ? 22 : 66; rearCam.aspect = r.width / r.height; rearCam.updateProjectionMatrix();
+    rearCam.position.set(LN.user, 1.45, -S + .3); rearCam.lookAt(LN.user - .15, 1.2, -S + 40);
+    renderer.setScissorTest(true); renderer.setViewport(r.left, H - r.bottom, r.width, r.height); renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
+    renderer.clearDepth(); renderer.render(scene, rearCam); renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, window.innerHeight); me.visible = was;
+  }
+  if (frame.n++ % 20 === 0) hud();
+  // qualidade adaptativa: se ficar pesado, baixa a resolução
+  slow = dt > .03 ? slow + 1 : Math.max(0, slow - 1);
+  if (slow > 90 && dpr > 1) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); resize(); slow = 0; }
+}
+frame.n = 0;
+
+Extras.init({ scene, world, banner: t => banner(t), night: () => night, sceneId: () => scene_id });
+// modo embutido: o app (Modo treino) comanda cenário, vista, noite, velocidade e pausa
+if (EMBED) {
+  window.addEventListener('message', e => {
+    const d = e.data; if (!d || d.type !== 'pedal') return;
+    if (d.scene && d.scene !== scene_id && SCN[d.scene]) applyScene(d.scene, false);
+    if (d.view && d.view !== view) { view = d.view; resize(); }
+    if (d.night !== undefined && d.night !== night) { night = d.night; applyNight(); }
+    if (d.weather !== undefined) Extras.setWx(d.weather, false);
+    playing = !!d.running; speed = Math.max(0, Number(d.kmh) || 0);
+  });
+  playing = false; speed = 0;
+  try { parent.postMessage({ type: 'pedal-ready' }, '*'); } catch (e) {}
+}
+// primeiro quadro: constrói tudo que está ao redor antes de mostrar
+mirrorUI(); applyScene(scene_id, false); $('b-play').textContent = playing ? '❚❚' : '▶';
+world.update(S, 0, new THREE.Vector3(0, 0, -S), 99);
+traffic.update(S, 0, 0, 0); traffic.leader.state = 'gone'; traffic.leader.timer = 0;
+hud(); requestAnimationFrame(t => { last = t; frame(t); $('load').classList.add('off'); banner(SCN[scene_id].emoji + ' ' + SCN[scene_id].name); });
+window.__pedal = { Game, applyScene, settle, setV: v => { vNow = v; speed = v * 3.6; }, get S() { return S; }, set S(v) { S = v; }, world, traffic, renderer, camera, scene };
