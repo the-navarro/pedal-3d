@@ -217,10 +217,24 @@ export class World {
   stopNear(S, r = 7) { let best = null; this.blocks.forEach(g => (g.stops || []).forEach(p => { const d = Math.abs(p.s - S); if (d <= r && (!best || d < best.d)) best = Object.assign({ d }, p); })); return best; }
   marksList() { const r = []; this.blocks.forEach(g => (g.marks || []).forEach(m => r.push(m))); return r; }
   metro(B, s, st, bi) {
-    const c = this.ctx(B, 1, bi), F = B.flat; c.bx(F, -1.7, -.3, s - 1.7, s + 1.7, 0, 3.0, '#2b4a8a'); c.bx(F, -1.9, -.2, s - 1.9, s + 1.9, 3.0, 3.25, '#1d4fa3'); c.bx(F, -1.74, -1.7, s - .9, s + .9, 0, 2.2, '#15233f');
-    c.sign(s - 1.4, s + 1.4, -1.76, 2.3, 2.95, 12); B.stops.push({ s, cat: 'metro', name: st.name, st }); B.marks.push({ s, name: st.name });
-    // pilar azul alto com placa METRÔ iluminada, visível de longe (dos dois lados da estação)
-    for (const d of [0, -26]) { const ss = s + d; c.bx(F, -1.4, -.8, ss - .3, ss + .3, 0, 11, '#1d4fa3'); c.bx(B.glow, -2.3, -1.6, ss - 2.6, ss + 2.6, 8.0, 11.0, '#cfe3ff', { sides: false }); c.sign(ss - 2.5, ss + 2.5, -2.32, 8.1, 10.9, 12); }
+    const c = this.ctx(B, 1, bi), F = B.flat, BL = '#1d4fa3', WH = '#eef2fa';
+    B.stops.push({ s, cat: 'metro', name: st.name, st }); B.marks.push({ s, name: st.name });
+    // prédio da estação (recuado na calçada) com fachada de vidro, entrada escura e marquise azul
+    c.bx(F, 0, 9, s - 7.5, s + 7.5, 0, 6.2, WH); c.bx(F, 0, 9.4, s - 7.8, s + 7.8, 6.2, 6.7, BL);
+    [[-6.6, -2.6], [2.6, 6.6]].forEach(([a0, a1]) => { c.bx(F, -.06, 0, s + a0, s + a1, .7, 4.0, '#7fb6e8'); c.bx(F, -.1, -.06, s + a0 - .12, s + a1 + .12, .62, .72, BL); c.bx(F, -.1, -.06, s + a0 - .12, s + a1 + .12, 4.0, 4.1, BL); });
+    c.bx(F, -.08, 0, s - 2.3, s + 2.3, 0, 3.7, '#0f1a33'); c.bx(F, -.12, -.08, s - 2.5, s - 2.3, 0, 3.9, '#ffd24a'); c.bx(F, -.12, -.08, s + 2.3, s + 2.5, 0, 3.9, '#ffd24a'); c.bx(F, -.12, -.08, s - 2.5, s + 2.5, 3.7, 3.9, '#ffd24a');
+    c.bx(B.decal, -2.6, 0, s - 2.3, s + 2.3, .03, .03, '#ffd24a', { sides: false });                                          // piso tátil
+    c.bx(F, -2.8, .5, s - 8, s + 8, 4.2, 4.5, BL); c.bx(F, -2.8, .5, s - 8, s + 8, 4.5, 4.55, '#ffffff');                       // marquise
+    [-7.6, 7.6].forEach(o => c.bx(F, -2.7, -2.5, s + o - .1, s + o + .1, 0, 4.2, '#9fb3d9'));
+    c.sign(s - 4.2, s + 4.2, -.14, 4.7, 6.1, 12);                                                                            // METRÔ na fachada
+    [-1, 1].forEach(k => { const z = s + k * 2.8; c.bx(F, -1.9, -1.7, z - .04, z + .04, 0, 1.0, '#ffd24a'); });              // corrimões
+    // totens altos com placa voltada para quem vem pela rua (vistos de longe)
+    for (const d of [-34, 0]) {
+      const ss = s + d, xx = c.X(-3.2); c.bx(F, -3.4, -3.0, ss - .2, ss + .2, 0, 8.4, BL);
+      const u = signUV(12), y0 = 5.4, y1 = 8.2, w = 1.5, L = [xx, y1 + 1, -ss + 3];
+      B.sign.quadO([xx - w, y0, -ss + .25], [xx + w, y0, -ss + .25], [xx + w, y1, -ss + .25], [xx - w, y1, -ss + .25], '#ffffff', L, [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+      B.sign.quadO([xx + w, y0, -ss - .25], [xx - w, y0, -ss - .25], [xx - w, y1, -ss - .25], [xx + w, y1, -ss - .25], '#ffffff', [xx, y1 + 1, -ss - 3], [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    }
   }
 
   ctx(B, sgn, bi) {
@@ -378,14 +392,14 @@ export class World {
     c.bx(B.decal, .3, 40, s0, s1, .013, .013, '#e3dde8', { sides: false });
     [s0 + 6, s1 - 6].forEach(sp => { [10, 31].forEach(d => c.bx(F, d, d + 1.6, sp - .9, sp + .9, 0, 12.5, RED)); c.bx(F, 9.4, 33, sp - 1, sp + 1, 12.5, 14.3, RED); });
     c.bx(B.tex, 11.5, 29.5, s0 + 8, s1 - 8, 4, 12.5, '#d6e6ee', { uv: c.uv(9001), top: '#cfc8da' }); c.bx(F, 11.2, 29.8, s0 + 8, s1 - 8, 12.5, 12.7, '#9b94a8');
-    c.bx(F, 11.2, 29.8, s0 + 8, s1 - 8, 3.75, 4, '#9b94a8'); c.sign(sm - 7, sm + 7, 9.35, 12.45, 14.2, 9);
+    c.bx(F, 11.2, 29.8, s0 + 8, s1 - 8, 3.75, 4, '#9b94a8'); c.sign(sm - 7, sm + 7, 9.35, 12.45, 14.2, 9); this.beacon(c, sm, 4);
   }
   se(c, s0, s1) {
     const B = c.B, F = B.flat, G = '#d8d4cc', sm = (s0 + s1) / 2, cu = '#7fb59a';
     c.bx(B.decal, .3, 10, s0, s1, .013, .013, '#d9d3df', { sides: false }); c.bx(F, 1, 8, s0 + 6, s1 - 6, 0, .6, '#cfc8c0');
     c.bx(B.tex, 8, 40, s0 + 8, s1 - 8, 0, 22.4, G, { uv: c.uv(9002), top: '#8c97a3' });
     [s0 + 3, s1 - 9].forEach((a, k) => { c.bx(B.tex, 8, 15, a + 3, a + 9.4, 0, 41.6, G, { uv: c.uv(9003 + k), top: G }); const x0 = c.X(8), x1 = c.X(15); F.pyramid(Math.min(x0, x1), Math.max(x0, x1), -(a + 9.4), -(a + 3), 41.6, 12, '#8c97a3'); });
-    const xm = c.X(26); F.ball(xm, 22.4, -sm, 9, cu, 7.5, 9, 1); c.bx(F, 7.95, 8, sm - 3, sm + 3, 0, 5, '#4a4553');
+    const xm = c.X(26); F.ball(xm, 22.4, -sm, 9, cu, 7.5, 9, 1); c.bx(F, 7.95, 8, sm - 3, sm + 3, 0, 5, '#4a4553'); c.sign(sm - 7, sm + 7, 7.9, 5.6, 8.4, 13); this.beacon(c, sm, 4);
   }
   teatro(c, s0, s1) {
     const B = c.B, F = B.flat, W = '#efe3cf', sm = (s0 + s1) / 2;
@@ -393,8 +407,10 @@ export class World {
     c.bx(B.tex, 8, 30, s0 + 3, s1 - 3, 0, 19.2, W, { uv: c.uv(9010), top: '#b9a58a' });
     for (let k = 0; k < 6; k++) F.tube([c.X(6.5), 0, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], [c.X(6.5), 8.5, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], .45, '#f6efe2', .45, 8);
     c.bx(F, 6, 8, s0 + 4.5, s1 - 4.5, 8.5, 9.2, '#f6efe2'); const xm = c.X(19); F.ball(xm, 19.2, -sm, 7, '#7fb59a', 5.5, 7, 1); F.ball(xm, 24.5, -sm, 1.3, '#d9a85b', 1.6, 1.3, 1);
-    [s0 + 6, s1 - 6].forEach(a => F.ball(c.X(10), 19.2, -a, 2.2, '#7fb59a', 2, 2.2, 1));
+    [s0 + 6, s1 - 6].forEach(a => F.ball(c.X(10), 19.2, -a, 2.2, '#7fb59a', 2, 2.2, 1)); c.sign(sm - 7, sm + 7, 5.9, 9.6, 12.4, 14); this.beacon(c, sm, 4);
   }
+  /** coluna de luz dourada para achar o ponto turístico de longe */
+  beacon(c, s, d) { const x = c.X(d); c.B.glow.box(x - .3, 0, -s - .3, x + .3, 70, -s + .3, '#ffe9a0'); c.B.glow.box(x - 1.2, 70, -s - 1.2, x + 1.2, 72.4, -s + 1.2, '#ffd35a'); }
   church(c, s0, s1, seed) {
     const B = c.B, sm = (s0 + s1) / 2, w = snap(s1 - s0 - 3.5), a = sm - w / 2, bb = sm + w / 2, d0 = 7.5, d1 = d0 + snap(13);
     c.bx(B.flat, 0, .25, s0 + .1, s1 - .1, 0, 1.2, '#e9e4f0');

@@ -33,7 +33,7 @@ const camera = new THREE.PerspectiveCamera(70, 1, .3, 420);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
 const traffic = new Traffic(scene);
 const garage = new Garage(scene, world, traffic, t => banner(t));
-let phase = 'ride';
+let phase = 'ride', fittingOn = false;
 function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); const e = palFromEquip(); garage.start(e.pal, e.extras); $('b-play').textContent = '⏳'; }
 function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; buildCockpit(e.pal); }
 
@@ -70,7 +70,7 @@ function metroTrip(dest, km) {
   setTimeout(() => { f.classList.remove('metro'); }, 3500);
   setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 3300);
 }
-Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED });
+Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED, scene3d: scene, fitting: on => { fittingOn = on; $('panel').classList.toggle('fitting', on); } });
 function announceMarks() {
   for (const m of world.marksList()) {
     const k1 = m.name + m.s + 'a', k2 = m.name + m.s + 'b';
@@ -159,7 +159,8 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 function placeCamera(t) {
   const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .0012;
-  me.visible = view === 'side' || !!window.__camOverride;
+  me.visible = view === 'side' || !!window.__camOverride || fittingOn;
+  if (fittingOn) { const a = t * .5; camera.position.set(LN.user + Math.sin(a) * 2.6, 1.5, -S - Math.cos(a) * 2.6); camera.lookAt(LN.user, .25, -S); return; } // provador: câmera gira em volta de você
   if (window.__camOverride) return window.__camOverride(camera, S, traffic);
   if (view === 'first') {
     camera.position.set(LN.user, eye[1] + bob, -S - eye[2]);
@@ -195,7 +196,7 @@ function frame(now) {
   placeCamera(T); camPitch += (grade(S) * .5 - camPitch) * Math.min(1, dt * 1.5); camera.rotateX(camPitch);
   world.update(S, T, camera.position, 1);
   { // guidão (1ª pessoa) e retrovisor no guidão
-    const me = traffic.me.group, first = view === 'first' && phase === 'ride' && !window.__camOverride;
+    const me = traffic.me.group, first = view === 'first' && phase === 'ride' && !window.__camOverride && !fittingOn;
     if (!cockMesh) buildCockpit(palFromEquip().pal);
     cockpit.visible = first; if (first) cockpit.position.set(LN.user, camera.position.y, -S);
     const mm = !!mirror && phase === 'ride'; mirrorFP.visible = mm && first; mirrorSide.visible = mm && !first;
