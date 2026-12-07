@@ -1117,7 +1117,7 @@
       return function(arg){
         
         const data=(typeof arg==='string'||typeof arg==='number')?{id:String(arg)}:arg;
-        call(String(name),data).then(r=>ok&&ok(r)).catch(e=>fail&&fail(e instanceof TypeError?new Error('Sem conexão com a planilha.'):e));
+        call(String(name),data).then(function(r){try{ok&&ok(r)}catch(err){console.error(err);window.showErr&&showErr('Erro ao exibir os dados: '+(err&&err.message||err))}},function(e){fail&&fail(e instanceof TypeError?new Error('Sem conexão com a planilha ('+(e.message||'rede')+').'):e)});
       };
     }});
   }
@@ -1126,7 +1126,7 @@
     if(document.getElementById('api-setup'))return;
     const d=document.createElement('div');d.id='api-setup';
     d.style.cssText='position:fixed;inset:0;z-index:99998;background:#3a1f4acc;display:flex;align-items:center;justify-content:center;padding:20px';
-    d.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;max-width:380px;width:100%;font-family:Nunito,system-ui,sans-serif;color:#34243a"><h3 style="margin:0 0 6px">🔗 Conectar à planilha</h3><p style="font-size:13px;color:#8b7b91;margin:0 0 12px">Normalmente não precisa mexer. Só troque se a implantação do Apps Script mudar (token é opcional).</p><input id="api-u" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:8px;font-size:14px"><input id="api-t" type="password" placeholder="Token (opcional)" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:12px;font-size:14px"><button id="api-s" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff;font-weight:900;font-size:15px">Conectar</button><button id="api-x" style="width:100%;padding:10px;border:0;background:none;color:#8b7b91;font-weight:800;margin-top:6px">Agora não</button></div>';
+    d.innerHTML='<div style="background:#fff;border-radius:24px;padding:22px;max-width:380px;width:100%;font-family:Nunito,system-ui,sans-serif;color:#34243a"><h3 style="margin:0 0 6px">🔗 Conectar à planilha</h3><p style="font-size:13px;color:#8b7b91;margin:0 0 12px">Normalmente não precisa mexer. Só troque se a implantação do Apps Script mudar (token é opcional).</p><input id="api-u" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:8px;font-size:14px"><input id="api-t" type="password" placeholder="Token (opcional)" style="width:100%;padding:12px;border:1.5px solid #ead9ec;border-radius:12px;margin-bottom:12px;font-size:14px"><button id="api-s" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#ec7fbf,#a78bfa);color:#fff;font-weight:900;font-size:15px">Conectar</button><button id="api-d" style="width:100%;padding:10px;border:1.5px solid #ead9ec;background:#fff;border-radius:12px;font-weight:800;margin-top:8px;color:#7652bd">🔎 Testar conexão</button><pre id="api-o" style="white-space:pre-wrap;font-size:11px;background:#f6f0ff;border-radius:10px;padding:8px;margin:8px 0 0;max-height:150px;overflow:auto;display:none"></pre><button id="api-x" style="width:100%;padding:10px;border:0;background:none;color:#8b7b91;font-weight:800;margin-top:6px">Agora não</button></div>';
     document.body.appendChild(d);
     document.getElementById('api-u').value=cfg.url||'';
     document.getElementById('api-s').onclick=function(){
@@ -1135,6 +1135,14 @@
       localStorage.setItem(K,JSON.stringify({url:u,token:t}));location.reload();
     };
     document.getElementById('api-x').onclick=function(){d.remove()};
+    document.getElementById('api-d').onclick=async function(){
+      const o=document.getElementById('api-o');o.style.display='block';o.textContent='Testando...\n';
+      const u=document.getElementById('api-u').value.trim()||cfg.url;
+      const log=t=>{o.textContent+=t+'\n'};
+      try{const r=await fetch(u+'?action=getSaudeData',{redirect:'follow'});const t=await r.text();log('GET: HTTP '+r.status+' · '+t.slice(0,80))}catch(e){log('GET falhou: '+e.name+' · '+e.message)}
+      try{const r=await fetch(u,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'getSaudeData',data:{}})});const t=await r.text();log('POST: HTTP '+r.status+' · '+t.slice(0,80))}catch(e){log('POST falhou: '+e.name+' · '+e.message)}
+      log('Página: '+location.origin);
+    };
   };
   if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
   /* tela cheia fixa: instalado já abre em tela cheia; no navegador, entra em tela cheia no primeiro toque (celular) */
@@ -3889,12 +3897,12 @@ function sdLoad(){
   if(!window.google||!google.script||!google.script.run){return}
   const r=google.script.run.withSuccessHandler(d=>{
     SD.mounjaro=d.mounjaro||[];SD.peso=d.peso||[];SD.config=d.config||{};SD.offline=false;SD.loaded=true;sdRender();
-  }).withFailureHandler(()=>{SD.offline=true;sdRender()});
+  }).withFailureHandler(er=>{SD.offline=true;SD.err=(er&&er.message)||'';sdRender()});
   if(typeof r.getSaudeData!=='function'){SD.offline=true;sdRender();return}
   r.getSaudeData();
 }
 function sdWarn(){
-  const t='Não consegui falar com a planilha. Cole o arquivo Saude.gs no Apps Script, rode a função criarAbasSaude uma vez e crie uma nova versão da implantação. Enquanto isso, os registros não são salvos.';
+  const t=(SD.err?'['+SD.err+'] ':'')+'Não consegui falar com a planilha. Cole o arquivo Saude.gs no Apps Script, rode a função criarAbasSaude uma vez e crie uma nova versão da implantação. Enquanto isso, os registros não são salvos.';
   ['mj-warn','pz-warn'].forEach(id=>{const e=$(id);e.hidden=!SD.offline;e.textContent=t});
 }
 function hsOpen(id){$(id).classList.add('show');if(id==='mj-cfg'){$('cfg-mg').value=SD.config.frascoMg||'';$('cfg-ml').value=SD.config.frascoMl||'';$('cfg-step').value=SD.config.seringaStep||'';$('cfg-cap').value=SD.config.seringaCap||'';hsPrev()}

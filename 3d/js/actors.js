@@ -134,20 +134,20 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
   st.geom(new THREE.LatheGeometry(torso.map(p => new THREE.Vector2(p[0], p[1])), 12), m, pal.top);
   const neck = T(0, .6, .02), headC = T(0, .73, .03);
   st.tube(T(0, .55, 0.01), neck, .042, pal.skin);
-  // cabeça
-  const hx = headC[0], hy = headC[1], hz = headC[2];
-  st.ball(hx, hy, hz, .088, pal.skin, .102, .095, 1);
-  st.ball(hx, hy + .02, hz - .035, .097, pal.hair, .1, .1, 1);
+  // cabeça (peça separada, gira no pescoço)
+  const hx = headC[0], hy = headC[1], hz = headC[2], hd = new MB(), rx = hx - neck[0], ry = hy - neck[1], rz = hz - neck[2];
+  hd.ball(rx, ry, rz, .088, pal.skin, .102, .095, 1);
+  hd.ball(rx, ry + .02, rz - .035, .097, pal.hair, .1, .1, 1);
   // capacete (meia esfera aberta na testa)
-  const hm = new THREE.Matrix4().makeScale(1.04, 1, 1.06).setPosition(hx, hy + .045, hz - .018);
-  st.geom(new THREE.SphereGeometry(.108, 10, 6, 0, Math.PI * 2, 0, Math.PI * .46), hm, pal.helmet);
-  st.box(hx - .012, hy + .045, hz - .125, hx + .012, hy + .155, hz + .11, pal.helmetStripe, { top: pal.helmetStripe });
+  const hm = new THREE.Matrix4().makeScale(1.04, 1, 1.06).setPosition(rx, ry + .045, rz - .018);
+  hd.geom(new THREE.SphereGeometry(.108, 10, 6, 0, Math.PI * 2, 0, Math.PI * .46), hm, pal.helmet);
+  hd.box(rx - .012, ry + .045, rz - .125, rx + .012, ry + .155, rz + .11, pal.helmetStripe, { top: pal.helmetStripe });
   // rosto
-  const fz = hz + .088;
-  st.ball(hx - .036, hy + .012, fz - .004, .012, '#2a1f2e', .013, .012, 0); st.ball(hx + .036, hy + .012, fz - .004, .012, '#2a1f2e', .013, .012, 0);
-  st.ball(hx, hy - .018, fz + .006, .011, pal.skin === '#8d5a3b' ? '#7a4a30' : '#e5a98a', .01, .012, 0);
-  st.box(hx - .017, hy - .053, fz - .004, hx + .017, hy - .046, fz + .002, '#d86a82', { top: '#d86a82' });
-  st.box(hx - .05, hy + .034, fz - .008, hx - .02, hy + .039, fz - .002, pal.hair, { top: pal.hair }); st.box(hx + .02, hy + .034, fz - .008, hx + .05, hy + .039, fz - .002, pal.hair, { top: pal.hair });
+  const fz = rz + .088;
+  hd.ball(rx - .036, ry + .012, fz - .004, .012, '#2a1f2e', .013, .012, 0); hd.ball(rx + .036, ry + .012, fz - .004, .012, '#2a1f2e', .013, .012, 0);
+  hd.ball(rx, ry - .018, fz + .006, .011, pal.skin === '#8d5a3b' ? '#7a4a30' : '#e5a98a', .01, .012, 0);
+  hd.box(rx - .017, ry - .053, fz - .004, rx + .017, ry - .046, fz + .002, '#d86a82', { top: '#d86a82' });
+  hd.box(rx - .05, ry + .034, fz - .008, rx - .02, ry + .039, fz - .002, pal.hair, { top: pal.hair }); hd.box(rx + .02, ry + .034, fz - .008, rx + .05, ry + .039, fz - .002, pal.hair, { top: pal.hair });
   // mochila
   if (pal.pack) { const a = T(-.11, .2, -.17), z = T(.11, .52, -.1); st.box(a[0], a[1], a[2], z[0], z[1], z[2] + .02, pal.pack); }
   // braços (IK fixos até as manoplas)
@@ -165,6 +165,9 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
   if (extras && extras.noRider) { const v1 = st.p.length / 3; ['p', 'n', 'c'].forEach(k => st[k].splice(v0 * 3, (v1 - v0) * 3)); }
   if (withLantern) { st.box(-.025, 1.12, .3, .025, 1.17, .34, '#4a4452'); li.box(-.016, 1.125, .335, .016, 1.16, .35, '#fff6cf'); }
   root.add(mesh(st.build())); if (withLantern) root.add(mesh(li.build(), M.light));
+  const headG = new THREE.Group(); headG.position.set(neck[0], neck[1], neck[2]);
+  if (!(extras && extras.noRider)) { headG.add(mesh(hd.build())); root.add(headG); }
+  root.userData.head = headG;
   if (withLantern) {
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(.55, .55), M.glow); gl.position.set(0, 1.14, .38); gl.visible = false; glows.push(gl); root.add(gl);
     const bm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 8).rotateX(-Math.PI / 2).translate(0, .04, 4.2), M.beam); bm.visible = false; beams.push(bm); root.add(bm);
@@ -197,9 +200,9 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
   let pony = null;
   if (pal.female !== false) {
     const pb = new MB(); pb.tube([0, 0, 0], [0, -.2, -.02], .036, pal.hair, .016, 7); pb.ball(0, 0, 0, .04, pal.hair, .04, .04, 1); pb.ball(0, -.01, 0, .03, pal.helmetStripe, .02, .03, 0);
-    pony = mesh(pb.build()); pony.position.set(hx, hy + .0, hz - .12); root.add(pony);
+    pony = mesh(pb.build()); pony.position.set(rx, ry, rz - .12); headG.add(pony);
   }
-  if (extras && extras.noRider) { legs.forEach(l => root.remove(l.thigh, l.shin, l.foot, l.knee)); if (pony) root.remove(pony); }
+  if (extras && extras.noRider) { legs.forEach(l => root.remove(l.thigh, l.shin, l.foot, l.knee)); if (pony) pony.removeFromParent(); }
   const hipJ = [.085, .98, -.2];
   const tmp = { knee: null };
   function update(crankA, wheelA, t) {
@@ -215,6 +218,6 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
     if (pony) { pony.rotation.x = .25 + Math.sin(t * 6 + crankA) * .22; pony.rotation.z = Math.sin(t * 3.1) * .08; }
   }
   update(0, 0, 0);
-  root.userData.h = 1.85; root.userData.eye = [hx, hy + .01, fz + .03];
+  root.userData.h = 1.85; root.userData.eye = [hx, hy + .01, hz + .088 + .03];
   return { group: root, update };
 }

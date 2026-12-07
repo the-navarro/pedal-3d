@@ -50,7 +50,7 @@ export const APPS = {
 const STREETS = ['Rua das Flores', 'Rua Santa Clara', 'Av. Brasil', 'Rua do Comércio', 'Rua Bela Vista', 'Rua São Jorge', 'Rua das Palmeiras'];
 
 export const Game = {
-  energy: 100, online: null, offer: null, order: null, offerT: 0, panelOpen: false, ctx: null,
+  energy: 100, online: {}, offers: [], offerSeq: 0, order: null, offerT: 0, panelOpen: false, ctx: null,
   init(scene, ctx) {
     this.ctx = ctx;
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ec7fbf', transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -67,10 +67,12 @@ export const Game = {
     if (a === 'close') this.close();
     else if (a === 'phone') this.phone();
     else if (a === 'app') this.app(v);
-    else if (a === 'online') { this.online = v; this.offerT = 3 + Math.random() * 3; this.app(v); }
-    else if (a === 'offline') { this.online = null; this.offer = null; this.hideOffer(); this.app(v); }
-    else if (a === 'accept') this.accept();
-    else if (a === 'refuse') { this.offer = null; this.hideOffer(); this.offerT = 4 + Math.random() * 4; }
+    else if (a === 'online') { this.online[v] = true; this.offerT = 2 + Math.random() * 3; this.app(v); }
+    else if (a === 'offline') { delete this.online[v]; this.offers = this.offers.filter(o => o.app !== v); this.renderOffers(); this.app(v); }
+    else if (a === 'onall') { Object.keys(APPS).forEach(k => this.online[k] = true); this.offerT = 1.5; this.phone(); this.ctx.banner('🟢 Online em todos os apps'); }
+    else if (a === 'offall') { this.online = {}; this.offers = []; this.renderOffers(); this.phone(); }
+    else if (a === 'accept') this.accept(+v);
+    else if (a === 'refuse') { this.offers = this.offers.filter(o => o.id !== +v); this.renderOffers(); }
     else if (a === 'cancel') { this.order = null; this.marker.visible = false; this.ctx.banner('Corrida cancelada'); this.phone(); }
     else if (a === 'shop') this.shop(v);
     else if (a === 'buy') this.buy(v);
@@ -82,13 +84,13 @@ export const Game = {
   /* ----- celular ----- */
   phone() {
     this.view = 'phone';
-    const apps = Object.entries(APPS).map(([k, a]) => '<button class="app" data-g="app:' + k + '" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + (this.online === k ? '<small>● online</small>' : '') + '</button>').join('');
+    const apps = Object.entries(APPS).map(([k, a]) => '<button class="app" data-g="app:' + k + '" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + (this.online[k] ? '<small>● online</small>' : '') + '</button>').join('');
     this.open('<div class="ph-top"><b>📱 Celular</b><span>' + brl(G.money) + ' · ⚡' + Math.round(this.energy) + '%</span><button data-g="close">✕</button></div><div class="apps">' + apps +
-      '<button class="app" data-g="shop:online" style="background:#a78bfa;color:#fff">🛍️ Loja<small>itens para você e a bike</small></button><button class="app" data-g="bag:" style="background:#7be0a8;color:#0d3d27">🎒 Meus itens</button></div>' +
+      '<button class="app" data-g="' + (Object.keys(this.online).length ? 'offall:' : 'onall:') + '" style="background:#1b8a4f;color:#fff;grid-column:1/-1">' + (Object.keys(this.online).length ? '🔴 Ficar offline em todos' : '🟢 Ficar online em todos os apps') + '<small>ofertas de todos aparecem juntas; você escolhe</small></button><button class="app" data-g="shop:online" style="background:#a78bfa;color:#fff">🛍️ Loja<small>itens para você e a bike</small></button><button class="app" data-g="bag:" style="background:#7be0a8;color:#0d3d27">🎒 Meus itens</button></div>' +
       '<p class="hint">Entregas feitas: ' + G.delivered + ' · Ganhos totais: ' + brl(G.earned) + ' · Multas: ' + brl(G.fines) + '</p><p class="hint">🏆 Conquistas (' + achList().length + '/' + achTotal() + '): ' + (achList().join(' · ') || 'ainda nenhuma — pedale!') + '</p>');
   },
   app(k) {
-    this.view = 'app:' + k; const a = APPS[k], on = this.online === k;
+    this.view = 'app:' + k; const a = APPS[k], on = !!this.online[k];
     let body;
     if (this.order && this.order.app === k) body = this.orderHtml();
     else if (this.order) body = '<p>Você já está em uma corrida em outro app.</p>';
@@ -102,18 +104,25 @@ export const Game = {
   },
   /* ----- ofertas ----- */
   makeOffer() {
-    const k = this.online, a = APPS[k], S = this.ctx.S(), dp = rint(180, 480), km = rint(5, 14) / 10 + Math.random() * .6;
+    const ks = Object.keys(this.online); if (!ks.length) return;
+    const k = ks[rint(0, ks.length - 1)], a = APPS[k], S = this.ctx.S(), dp = rint(180, 480), km = rint(5, 14) / 10 + Math.random() * .6;
     const sDrop = S + dp + km * 1000 * .55 + 120, scn = this.ctx.scene();
     const st = scn === 'route' ? streetAt(sDrop).cur : pickR(STREETS);
-    this.offer = { app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 1.6 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop };
-    const o = $('offer'); o.hidden = false; o.style.borderColor = a.col;
-    o.innerHTML = '<div class="oh" style="background:' + a.col + ';color:' + a.fg + '">' + a.name + ' · nova entrega</div><div class="ob"><b>' + brl(this.offer.value) + '</b> · ' + this.offer.km.toFixed(1).replace('.', ',') + ' km<br>📍 ' + this.offer.pickup + ' (' + dp + ' m)<br>🏠 ' + this.offer.drop + '</div><div class="oc"><button data-g="refuse:">Recusar</button><button class="ok" data-g="accept:">Aceitar</button></div>';
-    this.offerLife = 14;
+    this.offers.push({ id: ++this.offerSeq, app: k, pickup: pickR(a.pick), drop: st + ', ' + rint(12, 980), dp, km, value: Math.round((a.base + a.km * km) * 1.6 * (.9 + Math.random() * .3) * 100) / 100, sPick: S + dp, sDrop, life: 60 });
+    if (this.offers.length > 4) this.offers.shift();
+    this.renderOffers(); this.ctx.banner('📦 Nova oferta: ' + a.name);
+  },
+  renderOffers() {
+    const o = $('offer'); if (!o) return;
+    if (!this.offers.length || this.order) { o.hidden = true; return; }
+    o.hidden = false; o.style.borderColor = '#ec7fbf';
+    o.innerHTML = '<div class="oh" style="background:#ec7fbf;color:#fff">📦 Entregas disponíveis (' + this.offers.length + ')</div>' + this.offers.map(f => { const a = APPS[f.app];
+      return '<div class="orow" style="border-left:6px solid ' + (a.col === '#111111' ? '#555' : a.col) + '"><div class="ob"><b>' + brl(f.value) + '</b> · ' + f.km.toFixed(1).replace('.', ',') + ' km · <small>' + a.name + '</small><br>📍 ' + f.pickup + ' (' + f.dp + ' m)<br>🏠 ' + f.drop + '</div><div class="oc"><button data-g="refuse:' + f.id + '">✕</button><button class="ok" data-g="accept:' + f.id + '">Aceitar</button></div></div>'; }).join('');
   },
   hideOffer() { $('offer').hidden = true; },
-  accept() {
-    const f = this.offer; if (!f) return; this.order = { app: f.app, pickup: f.pickup, drop: f.drop, value: f.value, stage: 0, target: f.sPick, sDrop: f.sDrop };
-    this.offer = null; this.hideOffer(); this.markerMat.color.set(APPS[f.app].col === '#111111' ? '#ffffff' : APPS[f.app].col); this.ctx.banner('✅ Corrida aceita! Vá até ' + f.pickup);
+  accept(id) {
+    const f = this.offers.find(x => x.id === id); if (!f) return; this.order = { app: f.app, pickup: f.pickup, drop: f.drop, value: f.value, stage: 0, target: f.sPick, sDrop: f.sDrop };
+    this.offers = []; this.hideOffer(); this.markerMat.color.set(APPS[f.app].col === '#111111' ? '#ffffff' : APPS[f.app].col); this.ctx.banner('✅ Corrida aceita! Vá até ' + f.pickup);
     if (this.view && this.view.startsWith('app')) this.app(f.app);
   },
   /* ----- paradas ----- */
@@ -125,7 +134,7 @@ export const Game = {
   },
   act() {
     const n = this.nearInfo(); if (!n) return;
-    if (this.ctx.speed() > 1.2) { this.ctx.banner('✋ Pare a bike primeiro (use −)'); return; }
+    if (this.ctx.speed() > 1.2 && !this.ctx.embed) { this.ctx.banner('✋ Pare a bike primeiro (use −)'); return; }
     if (n.kind === 'order') this.orderStep(); else if (n.kind === 'metro') this.metro(n.st); else this.shop(n.st.cat, n.st.name);
   },
   orderStep() {
@@ -172,8 +181,8 @@ export const Game = {
   /* ----- laço do jogo ----- */
   update(dt, S, vNow) {
     this.energy = Math.max(0, this.energy - vNow * dt * .0042);
-    if (this.online && !this.order && !this.offer && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) this.makeOffer(); }
-    if (this.offer) { this.offerLife -= dt; if (this.offerLife <= 0) { this.offer = null; this.hideOffer(); this.offerT = 5; } }
+    if (Object.keys(this.online).length && !this.order && this.offers.length < 4 && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) { this.makeOffer(); this.offerT = 7 + Math.random() * 8; } }
+    if (this.offers.length) { let ch = false; this.offers.forEach(f => f.life -= dt); const n0 = this.offers.length; this.offers = this.offers.filter(f => f.life > 0); if (this.offers.length !== n0) this.renderOffers(); }
     const o = this.order;
     if (o) {
       if (S > o.target + 25) { this.ctx.banner('❌ Você passou do ponto! Corrida cancelada'); this.order = null; this.marker.visible = false; }
