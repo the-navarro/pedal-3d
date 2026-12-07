@@ -80,6 +80,7 @@ export class MetroSet {
       if (c === 0) { gl.box(-1.1, .55, -L - .03, -.7, .8, -L, '#fffbe0'); gl.box(.7, .55, -L - .03, 1.1, .8, -L, '#fffbe0'); gl.box(-.8, 3.0, -L - .03, .8, 3.3, -L, '#ffb347'); }
       car.add(solid(m), glowM(gl)); car.position.set(5.2, 0, (c - 1) * 14.8);
       car.userData.doors = doors.map(dz => { const a = new MB(), b = new MB(); a.box(-.04, 0, -.7, .04, 3.4, 0, body); a.box(-.05, 1.9, -.6, .05, 2.9, -.06, '#27304a'); b.box(-.04, 0, 0, .04, 3.4, .7, body); b.box(-.05, 1.9, .06, .05, 2.9, .6, '#27304a'); const A = solid(a), Bm = solid(b); A.position.set(-1.58, 0, dz); Bm.position.set(-1.58, 0, dz); car.add(A, Bm); return [A, Bm, dz]; });
+      car.userData.pax = [[.45, -4.9], [-.7, -2.1], [.2, 2.6]].map(([x, z], i) => { const pp = makePed(c * 5 + i * 3 + 11, { fem: i % 2 === 1 }); pp.position.set(x, .15, z); pp.rotation.y = Math.random() * 6.28; car.add(pp); return { p: pp, ph: Math.random() * 6 }; });
       this.train.add(car); this.cars.push(car);
     }
   }
@@ -89,55 +90,64 @@ export class MetroSet {
     const ctx = this.ctx, tr = ctx.traffic, me = tr.me.group, ga = ctx.garage; this.done = done; this.dest = dest; this.here = here;
     this.col = LINE_COL[here.line] || '#d63b3b'; this.buildTrain(this.col);
     this.signA.material.map = this.signB.material.map = stationSign(here.name, this.col === '#c9d0da' ? '#5c6b7d' : '#1d4fa3');
-    this.active = true; this.t = 0; this.T = Math.min(10, Math.max(5, 4 + km * .9)); this.g.visible = true; this.plat.visible = true; this.tunnel.visible = false; tr.meLock = true; this.me = me;
+    document.body.classList.add('inmetro'); this.active = true; this.t = 0; this.T = Math.min(10, Math.max(5, 4 + km * .9)); this.g.visible = true; this.plat.visible = true; this.tunnel.visible = false; tr.meLock = true; this.me = me;
     me.visible = true; me.position.set(METRO_X + .9, 0, -3); me.rotation.y = Math.PI / 2; this.ga = ga; ga.pal = ctx.pal(); ga.setBike(ctx.extras());
     this.arrived = false; this.sound = {}; this.doorOpen(0); this.train.position.set(0, 0, 95); ctx.banner('🚇 ' + here.name + ' · plataforma');
   }
-  /** instantes (s): 0 espera · 5.2 trem para · 6 portas · 7.5 embarca · 10.5 bicicletário · 13 portas fecham · 14 viagem · depois chegada */
+  /** trajeto da bike (coordenadas locais): plataforma -> porta -> dentro do vagão -> bicicletário */
+  path(s) { const P = [[.9, -3], [2.6, -6], [4.9, -6], [6.2, -3.2], [6.3, -.55]], L = []; let tot = 0; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); L.push(d); tot += d; }
+    let u = cl(s, 0, 1) * tot, i = 0; while (i < L.length - 1 && u > L[i]) { u -= L[i]; i++; } const f = u / L[i]; return { x: lerp(P[i][0], P[i + 1][0], f), z: lerp(P[i][1], P[i + 1][1], f), dx: P[i + 1][0] - P[i][0], dz: P[i + 1][1] - P[i][1] }; }
+  placePair(u, dir) { // u 0..1 ao longo do trajeto; dir=1 entrando, -1 saindo
+    const ga = this.ga, W = x => METRO_X + x, p = this.path(u), q = this.path(Math.max(0, u - (dir > 0 ? .06 : -.06))), ang = Math.atan2(p.dx, p.dz) + (dir > 0 ? 0 : Math.PI);
+    this.hd = this.hd === undefined ? ang : this.hd + Math.atan2(Math.sin(ang - this.hd), Math.cos(ang - this.hd)) * .18;
+    const hx = Math.sin(this.hd), hz = Math.cos(this.hd);
+    ga.bikeOnly.group.position.set(W(p.x), 0, p.z); ga.bikeOnly.group.rotation.set(0, this.hd, 0);
+    ga.lady.position.set(W(p.x - hx * .85 - hz * .3), 0, p.z - hz * .85 + hx * .3); ga.lady.rotation.y = this.hd;
+  }
+  /** instantes (s): 0 espera · 5.2 trem para · 5.6 portas · 6.6 desce da bike · 11 bicicletário · 13 portas fecham · 14 viagem · chegada, saída e volta à rua */
   update(dt) {
     if (!this.active) return; this.t += dt; const t = this.t, me = this.me, ga = this.ga, W = x => METRO_X + x;
-    const T0 = 14, T1 = T0 + this.T, T2 = T1 + 2.4, T3 = T2 + 1.4, T4 = T3 + 3.2;
+    const T0 = 14, T1 = T0 + this.T, T2 = T1 + 2.4, T3 = T2 + 1.2, T4 = T3 + 4.2;
     this.peds.forEach(o => { animPed(o.p, 0); o.p.position.y = Math.abs(Math.sin(t * 2 + o.ph)) * .02; });
+    this.cars.forEach(c => (c.userData.pax || []).forEach(o => { animPed(o.p, 0); o.p.position.y = Math.abs(Math.sin(t * 1.7 + o.ph)) * .015; }));
     if (t < 5.2) { const u = E(prog(t, .6, 5.2)); this.train.position.z = lerp(95, -6, 1 - Math.pow(1 - u, 1.6)); if (!this.sound.w && t > .5) { this.sound.w = 1; whoosh(4.2); } }
     else if (t < T1) this.train.position.z = -6;
-    // portas
     if (t >= 5.6 && t < 7) { this.doorOpen(E(prog(t, 5.6, 7))); if (!this.sound.d1) { this.sound.d1 = 1; doorBeep(); } }
     if (t >= 13 && t < 14) { this.doorOpen(1 - E(prog(t, 13, 14))); if (!this.sound.d2) { this.sound.d2 = 1; doorBeep(); this.ctx.banner('🚪 Portas fechando'); } }
     if (t >= T2 && t < T3) { this.doorOpen(E(prog(t, T2, T3))); if (!this.sound.d3) { this.sound.d3 = 1; doorBeep(); this.ctx.banner('🚉 Chegamos: ' + this.dest.name); } }
-    // ciclista
-    if (t < 7.5) { me.position.set(W(.9), 0, -3); }
-    else if (t < 10.5) { const u = E(prog(t, 7.5, 10.5)), x = lerp(.9, 5.0, u); me.position.set(W(x), 0, lerp(-3, -6, Math.min(1, u * 1.4))); me.rotation.y = Math.PI / 2; this.stepT = (this.stepT || 0) + dt; if (this.stepT > .35) { this.stepT = 0; stepSnd(); } }
+    // ciclista: espera, desce da bike e entra com ela empurrando
+    if (t < 6.6) { me.position.set(W(.9), 0, -3); me.rotation.y = Math.PI / 2; }
     else if (t < T3) {
-      if (!this.racked) { this.racked = true; me.visible = false; ga.bikeOnly.group.visible = true; ga.lady.visible = true; this.ctx.banner('🚲 Bicicleta presa no bicicletário do vagão'); chime(880); }
-      const wz = -6 + 14.8 * 0; ga.bikeOnly.group.position.set(W(5.2 + 1.25), 0, wz + 5.6); ga.bikeOnly.group.rotation.y = 0; ga.bikeOnly.group.rotation.z = .08;
-      ga.lady.position.set(W(5.2 + .5), 0, wz + 4.2); ga.lady.rotation.y = Math.PI; animPed(ga.lady, 0);
+      if (!this.racked) { this.racked = true; me.visible = false; ga.bikeOnly.group.visible = true; ga.lady.visible = true; this.hd = undefined; this.ctx.banner('🚶 Descendo da bike e entrando no vagão'); }
+      const u = E(prog(t, 6.9, 11)); this.placePair(u, 1); animPed(ga.lady, u > 0 && u < 1 ? t * 9 : 0); if (u > 0 && u < 1 && ((this.stepT = (this.stepT || 0) + dt) > .34)) { this.stepT = 0; stepSnd(); }
+      if (u >= 1) { ga.bikeOnly.group.rotation.set(0, 0, .08); ga.bikeOnly.group.rotation.y = 0; ga.lady.position.set(W(5.7), 0, .5); ga.lady.rotation.y = -Math.PI / 2; if (!this.sound.rk) { this.sound.rk = 1; this.ctx.banner('🚲 Bicicleta presa no bicicletário do vagão'); chime(880); } }
     }
-    // túnel (viagem)
+    // túnel
     const trav = t >= T0 && t < T1;
     if (trav !== this.tunnel.visible) { this.tunnel.visible = trav; this.plat.visible = !trav; if (trav) { this.ctx.banner('🚇 ' + this.here.line + ' → ' + this.dest.name); whoosh(this.T); } else { this.signA.material.map = this.signB.material.map = stationSign(this.dest.name, '#1d4fa3'); } }
-    if (trav) { this.tunnelMesh.position.z = (t * 26) % 8 - 56; }
-    // saída
+    if (trav) this.tunnelMesh.position.z = (t * 26) % 8 - 56;
+    // saída: volta pelo mesmo caminho, sobe na bike e fica pronta na plataforma
     if (t >= T3 && t < T4) {
-      const u = E(prog(t, T3, T4 - .6)), wz = -6;
-      ga.bikeOnly.group.position.set(W(lerp(6.45, 0.6, u)), 0, lerp(wz + 5.6, wz + 1.4, u)); ga.bikeOnly.group.rotation.y = lerp(0, -Math.PI / 2, u); ga.bikeOnly.group.rotation.z = lerp(.08, 0, u);
-      ga.lady.position.set(W(lerp(5.7, 0, u)), 0, lerp(wz + 4.2, wz + 1.9, u)); ga.lady.rotation.y = -Math.PI / 2; animPed(ga.lady, t * 8);
-      if ((this.stepT = (this.stepT || 0) + dt) > .35) { this.stepT = 0; stepSnd(); }
+      const u = 1 - E(prog(t, T3 + .2, T4 - .8)); ga.bikeOnly.group.rotation.z = 0; this.placePair(u, -1); const mv = u > 0 && u < 1; animPed(ga.lady, mv ? t * 9 : 0);
+      if (mv && ((this.stepT = (this.stepT || 0) + dt) > .34)) { this.stepT = 0; stepSnd(); }
+      if (t >= T4 - .8) { ga.bikeOnly.group.visible = false; ga.lady.visible = false; me.visible = true; me.position.set(W(1.2), 0, -3); me.rotation.y = -Math.PI / 2; }
     }
     if (t >= T4) { this.finish(); }
   }
   cam(camera) {
-    const t = this.t, T0 = 14, T1 = T0 + this.T, T2 = T1 + 2.4, T3 = T2 + 1.4, W = (x, y, z) => [METRO_X + x, y, z], P = a => camera.position.set(...a), L = a => camera.lookAt(...a);
+    const t = this.t, T0 = 14, T1 = T0 + this.T, T2 = T1 + 2.4, T3 = T2 + 1.2, T4 = T3 + 4.2, W = (x, y, z) => [METRO_X + x, y, z], P = a => camera.position.set(...a), L = a => camera.lookAt(...a), gp = this.ga.bikeOnly.group.position;
     if (t < 5.2) { const u = prog(t, 0, 5.2); P(W(-5.2, 1.7, lerp(16, 2, E(u)))); L(W(4, 1.5, this.train.position.z > 40 ? 60 : lerp(20, -6, E(u)))); }
-    else if (t < 7.5) { P(W(-3.8, 1.65, -.5)); L(W(4, 1.4, -6)); }
-    else if (t < 10.5) { const u = prog(t, 7.5, 10.5); P(W(lerp(-3, 3.9, E(u)), 1.7, lerp(.5, -2.8, E(u)))); L(W(lerp(3, 6, u), 1.2, -6.4)); }
-    else if (t < 14) { P(W(3.9, 1.7, -2.4)); L(W(6.6, 1.15, -.4)); }
-    else if (t < T1) { const u = t - 14; P(W(4.0 + Math.sin(u * 3) * .03, 1.7 + Math.sin(u * 9) * .015, -2.8)); L(W(6.4, 1.3, 1.8)); }
-    else if (t < T3) { P(W(3.9, 1.7, -2.4)); L(W(6.6, 1.15, -.4)); }
-    else { const u = prog(t, T3, T3 + 3); P(W(-4.2, 1.7, lerp(-1, 1, u))); L(W(1.5, 1.1, -5)); }
+    else if (t < 6.9) { P(W(-3.2, 1.65, 0)); L(W(2.2, 1.3, -5)); }
+    else if (t < 11) { const inside = gp.x - METRO_X > 3.4; P(W(inside ? 2.2 : -1.2, 1.7, inside ? -.2 : .2)); L([gp.x, 1.0, gp.z]); }
+    else if (t < 14) { P(W(3.9, 1.55, -3.6)); L(W(6.3, 1.0, -.4)); }
+    else if (t < T1) { const u = t - 14; P(W(3.9 + Math.sin(u * 3) * .03, 1.55 + Math.sin(u * 9) * .015, -3.6)); L(W(6.3, 1.0, -.4 + Math.sin(u * 2) * .1)); }
+    else if (t < T3) { P(W(3.9, 1.55, -3.6)); L(W(6.3, 1.0, -.4)); }
+    else if (t < T4 - .8) { const inside = gp.x - METRO_X > 3.4; P(W(inside ? 2.2 : -1.2, 1.7, inside ? -.2 : .2)); L([gp.x, 1.0, gp.z]); }
+    else P(W(-3.4, 1.6, 1.5)), L(W(1.2, 1.1, -3));
   }
   skip() { if (this.active) this.t = 1e6; }
   finish() {
-    if (!this.active) return; this.active = false; this.g.visible = false; const ga = this.ga; ga.bikeOnly.group.visible = false; ga.lady.visible = false; this.racked = false; this.stepT = 0;
+    if (!this.active) return; document.body.classList.remove('inmetro'); this.active = false; this.g.visible = false; const ga = this.ga; ga.bikeOnly.group.visible = false; ga.lady.visible = false; this.racked = false; this.stepT = 0;
     this.me.rotation.y = Math.PI; this.ctx.traffic.meLock = false; this.me.visible = true; this.done && this.done();
   }
 }

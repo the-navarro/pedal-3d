@@ -78,3 +78,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .fit{background:#fff4fa;border:2px solid #f2bde0;border-radius:14px;padding:10px;margin-bottom:8px;font-size:13px;line-height:1.9}.fit .btn{padding:4px 10px;font-size:12px}
 #panel.fitting .card{max-height:48vh}
 #metro-skip{position:fixed;right:12px;bottom:14px;z-index:60;border:0;border-radius:99px;background:#000b;color:#fff;font:800 13px system-ui;padding:10px 14px}
+.inmetro #tools,.inmetro #poi,.inmetro #route-bar,.inmetro #bar,.inmetro #hud-money,.inmetro #order,.inmetro #offer,.inmetro #sig,.inmetro .hud,.inmetro #panel{display:none!important}

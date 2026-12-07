@@ -235,13 +235,13 @@ export const Game = {
   },
   /* ----- metrô ----- */
   metro(st) {
-    const here = STATIONS.find(s => s.name === st.name), S = this.ctx.S(), next = STATIONS.filter(s => s.m > here.m + 500);
+    const here = STATIONS.find(s => s.name === st.name), S = this.ctx.S(), next = STATIONS.filter(s => s.name !== here.name).sort((a, b) => Math.abs(a.m - here.m) - Math.abs(b.m - here.m));
     this.view = 'metro';
     this.open('<div class="ph-top" style="background:#1d4fa3;color:#fff"><b>🚇 ' + here.name + '</b><span>' + here.line + '</span><button data-g="close" style="color:#fff">✕</button></div><div class="body"><p>Corte caminho! Escolha a estação de destino (leva a bike junto):</p>' +
-      (next.length ? next.map(s => { const km = (s.m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100; return '<button class="it wide" data-g="metro:' + s.m + '"><span>🚇</span>' + s.name + '<small>' + s.line + ' · ' + km.toFixed(1).replace('.', ',') + ' km · ' + brl(price) + '</small></button>'; }).join('') : '<p>Esta é a última estação da rota.</p>') + '</div>');
+      (next.length ? next.map(s => { const km = Math.abs(s.m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100; return '<button class="it wide" data-g="metro:' + s.m + '"><span>🚇</span>' + (s.m < here.m ? '⬅ ' : '➡ ') + s.name + '<small>' + s.line + ' · ' + km.toFixed(1).replace('.', ',') + ' km · ' + brl(price) + '</small></button>'; }).join('') : '<p>Esta é a última estação da rota.</p>') + '</div>');
   },
   metroGo(m) {
-    const here = STATIONS.reduce((a, s) => Math.abs(s.m - this.ctx.S()) < Math.abs(a.m - this.ctx.S()) ? s : a), dest = STATIONS.find(s => s.m === m), km = (m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100;
+    const here = STATIONS.reduce((a, s) => Math.abs(s.m - this.ctx.S()) < Math.abs(a.m - this.ctx.S()) ? s : a), dest = STATIONS.find(s => s.m === m), km = Math.abs(m - here.m) / 1000, price = Math.round((4.4 + km * .15) * 100) / 100;
     if (G.money < price) { this.ctx.banner('Dinheiro insuficiente para a passagem 😕'); return; }
     add(-price); this.close(); this.order = null; this.marker.visible = false; this.ctx.metro(dest, km);
   },

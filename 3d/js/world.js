@@ -303,7 +303,7 @@ export class World {
     const B = c.B, w = snap(s1 - s0 - 1.5), sm = (s0 + s1) / 2, a = sm - w / 2, bb = sm + w / 2, fl = 4 + Math.floor(rnd(seed) * 7), h = fl * 3.2, d0 = 1.2, d1 = d0 + snap(12 + rnd(seed + 1) * 4);
     const wc = WALLS[Math.floor(rnd(seed + 2) * WALLS.length)];
     c.bx(B.tex, d0, d1, a, bb, 0, h, wc, { uv: c.uv(seed), top: '#c9c1d3' });
-    c.bx(B.flat, d0 - .06, d0, a + 1.2, bb - 1.2, 0, 2.7, '#4b5d7a');
+    this.glassFront(c, d0, sm - 3, sm + 3, 0, 2.7); c.bx(B.flat, d0 - 1.4, d0, sm - 3.4, sm + 3.4, 2.75, 2.92, '#cfc8da'); c.bx(B.flat, d0 - .06, d0, a + 1.2, sm - 3.3, 0, 2.3, '#c3bdd0'); c.bx(B.flat, d0 - .06, d0, sm + 3.3, bb - 1.2, 0, 2.3, '#c3bdd0'); c.bx(B.flat, d0 - .1, d0 - .06, a + 1.4, sm - 3.5, .2, .35, '#e9e4f0'); c.bx(B.flat, d0 - .1, d0 - .06, sm + 3.5, bb - 1.4, .2, .35, '#e9e4f0');
     c.bx(B.flat, d0 + 2, d0 + 6, sm - 2, sm + 2, h, h + 2.6, '#cfc8da');
     B.flat.geom(new THREE.CylinderGeometry(1.1, 1.1, 2, 8), new THREE.Matrix4().makeTranslation(c.X(d1 - 3), h + 1, -(sm + 3)), '#b9b2c2');
     c.bx(B.flat, 0, d1 + 2, s0 + .15, s0 + .3, 0, 1.2, '#cfc8da'); // faixa de muro lateral baixa evita vazio
@@ -312,7 +312,7 @@ export class World {
     const B = c.B, w = snap(s1 - s0 - .6), sm = (s0 + s1) / 2, a = sm - w / 2, bb = sm + w / 2, fl = 2 + Math.floor(rnd(seed) * 2), h = fl * 3.2, d0 = .3, d1 = d0 + snap(10 + rnd(seed + 1) * 5);
     const wc = WALLS[Math.floor(rnd(seed + 2) * WALLS.length)], aw = AWN[Math.floor(rnd(seed + 3) * AWN.length)];
     c.bx(B.tex, d0, d1, a, bb, 0, h, wc, { uv: c.uv(seed), top: '#bdb6c8' });
-    c.bx(B.flat, d0 - .08, d0, a + .5, bb - .5, .25, 2.5, '#5a7aa0'); c.bx(B.flat, -.9, d0, a + .2, bb - .2, 2.7, 3.0, aw);
+    this.glassFront(c, d0, a + .5, bb - .5, .25, 2.5); c.bx(B.flat, -.9, d0, a + .2, bb - .2, 2.7, 3.0, aw);
     const SK = [3, 4, 5, 6, 7, 10, 11], sk = SK[Math.floor(rnd(seed + 4) * SK.length)], CAT = { 3: 'farmacia', 4: 'lanche', 5: 'roupas', 6: 'lanche', 7: 'lanche', 10: 'bike', 11: 'suco' }, NM = { 3: 'Farmácia', 4: 'Padaria', 5: 'Loja de roupas', 6: 'Café', 7: 'Lanchonete', 10: 'Bike Shop', 11: 'Casa de sucos' };
     c.sign(a + 1, bb - 1, d0 - .05, 3.3, Math.min(4.7, 3.3 + (bb - a - 2) * .26), sk); if (c.sgn > 0) B.stops.push({ s: sm, cat: CAT[sk], name: NM[sk] });
     if (rnd(seed + 6) > .6) c.bx(B.flat, d0 + 3, d0 + 5, sm - 1.5, sm + 1.5, h, h + 1.6, '#cfc8da');
@@ -337,7 +337,7 @@ export class World {
     const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 13, d1 = d0 + 12.8;
     c.bx(B.decal, .2, 12.5, s0 + .3, s1 - .3, .013, .013, '#6c6877', { sides: false });
     c.bx(B.tex, d0, d1, snap2(a, bb).a, snap2(a, bb).b, 0, 6.4, '#fff3d6', { uv: c.uv(seed), top: '#bdb6c8' });
-    c.bx(B.flat, d0 - .08, d0, a + 1, bb - 1, .3, 2.8, '#5a7aa0'); c.sign(sm - 5, sm + 5, d0 - .05, 3.4, 5.9, 2); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'mercado', name: 'Mercado' });
+    this.glassFront(c, d0, a + 1, bb - 1, .3, 2.8); c.sign(sm - 5, sm + 5, d0 - .05, 3.4, 5.9, 2); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'mercado', name: 'Mercado' });
     const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
     for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2, cx = c.X(2.6); B.flat.at(cx, 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
@@ -390,7 +390,7 @@ export class World {
     const B = c.B, sm = (s0 + s1) / 2, a = s0 + 1, bb = s1 - 1, d0 = 14, d1 = d0 + 12.8;
     c.bx(B.decal, .2, 13.5, s0 + .3, s1 - .3, .013, .013, '#6c6877', { sides: false });
     const w = snap2(a, bb); c.bx(B.tex, d0, d1, w.a, w.b, 0, 12.8, '#ffe3ef', { uv: c.uv(seed), top: '#bdb6c8' });
-    c.bx(B.flat, d0 - .08, d0, a + 2, bb - 2, .3, 3.2, '#5a7aa0'); c.sign(sm - 8, sm + 8, d0 - .05, 7, 11, 8); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'shopping', name: 'Shopping' });
+    this.glassFront(c, d0, a + 2, bb - 2, .3, 3.2); c.sign(sm - 8, sm + 8, d0 - .05, 7, 11, 8); if (c.sgn > 0) B.stops.push({ s: sm, cat: 'shopping', name: 'Shopping' });
     const n = Math.floor((s1 - s0 - 3) / 5.8), car = c.sgn > 0 ? Math.PI : 0;
     for (let k = 0; k < n; k++) { const ss = s0 + 2.5 + k * 5.8 + 2.2; B.flat.at(c.X(2.6), 0, -ss, car); buildCar(B.flat, B.flat, Math.floor(rnd(seed + k * 3) * 3), CAR_COLORS[Math.floor(rnd(seed + k * 7) * CAR_COLORS.length)]); }
     B.flat.at(0, 0, 0, 0);
@@ -416,6 +416,19 @@ export class World {
     for (let k = 0; k < 6; k++) F.tube([c.X(6.5), 0, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], [c.X(6.5), 8.5, -(s0 + 6 + k * (s1 - s0 - 12) / 5)], .45, '#f6efe2', .45, 8);
     c.bx(F, 6, 8, s0 + 4.5, s1 - 4.5, 8.5, 9.2, '#f6efe2'); const xm = c.X(19); F.ball(xm, 19.2, -sm, 7, '#7fb59a', 5.5, 7, 1); F.ball(xm, 24.5, -sm, 1.3, '#d9a85b', 1.6, 1.3, 1);
     [s0 + 6, s1 - 6].forEach(a => F.ball(c.X(10), 19.2, -a, 2.2, '#7fb59a', 2, 2.2, 1)); c.sign(sm - 7, sm + 7, 5.9, 9.6, 12.4, 14); this.beacon(c, sm, 4);
+  }
+  /** vitrine: painéis de vidro claros com divisórias, reflexo e porta (em vez de uma placa lisa) */
+  glassFront(c, d0, a, bb, y0, y1) {
+    const F = c.B.flat, n = Math.max(1, Math.round((bb - a) / 2.3)), w = (bb - a) / n, dk = Math.floor(n / 2);
+    c.bx(F, d0 - .07, d0, a - .05, bb + .05, y0 - .05, y0 + .15, '#e9e4f0'); c.bx(F, d0 - .07, d0, a - .05, bb + .05, y1 - .14, y1, '#e9e4f0');
+    for (let k = 0; k < n; k++) {
+      const p0 = a + k * w, p1 = p0 + w;
+      c.bx(F, d0 - .08, d0 - .03, p0 + .04, p1 - .04, y0 + .15, y1 - .14, k === dk ? '#34425e' : '#9ccdea');
+      if (k !== dk) { c.bx(F, d0 - .1, d0 - .08, p0 + .22, p0 + .5, y0 + .5, y1 - .5, '#d4ecf8'); c.bx(F, d0 - .1, d0 - .08, p0 + .6, p0 + .68, y0 + .5, y1 - .5, '#d4ecf8'); }
+      else { c.bx(F, d0 - .12, d0 - .08, p0 + .1, p0 + .14, y0 + .15, y1 - .5, '#e9e4f0'); c.bx(F, d0 - .12, d0 - .08, p1 - .14, p1 - .1, y0 + .15, y1 - .5, '#e9e4f0'); c.bx(F, d0 - .13, d0 - .09, p0 + w / 2 - .04, p0 + w / 2 + .04, y0 + .9, y0 + 1.3, '#ffd24a'); }
+      c.bx(F, d0 - .12, d0 - .03, p0 - .035, p0 + .035, y0, y1, '#f6f3fa');
+    }
+    c.bx(F, d0 - .12, d0 - .03, bb - .035, bb + .035, y0, y1, '#f6f3fa');
   }
   /** coluna de luz dourada para achar o ponto turístico de longe */
   beacon(c, s, d) { const x = c.X(d); c.B.glow.box(x - .3, 0, -s - .3, x + .3, 70, -s + .3, '#ffe9a0'); c.B.glow.box(x - 1.2, 70, -s - 1.2, x + 1.2, 72.4, -s + 1.2, '#ffd35a'); }
