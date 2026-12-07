@@ -29,8 +29,8 @@ export function windowTex(aniso) {
   return { map: mk(c, { repeat: true, aniso }), emi: mk(e, { repeat: true, aniso }) };
 }
 
-export const SIGNS = ['ESCOLA', 'HOSPITAL', 'MERCADO', 'FARMÁCIA', 'PADARIA', 'LOJA', 'CAFÉ', 'LANCHES', 'SHOPPING', 'MASP', 'BIKE SHOP', 'SUCOS', 'METRÔ'];
-const SIGN_COL = ['#ffb347', '#ffffff', '#e0555d', '#2fa56b', '#f0a050', '#7a6ad8', '#8b5a3c', '#ec7fbf', '#d9468f', '#d8352f', '#2f8fd8', '#f08a2f', '#1d4fa3'];
+export const SIGNS = ['ESCOLA', 'HOSPITAL', 'MERCADO', 'FARMÁCIA', 'PADARIA', 'LOJA', 'CAFÉ', 'LANCHES', 'SHOPPING', 'MASP', 'BIKE SHOP', 'SUCOS', 'METRÔ', 'CATEDRAL DA SÉ', 'THEATRO MUNICIPAL', 'IBIRAPUERA'];
+const SIGN_COL = ['#ffb347', '#ffffff', '#e0555d', '#2fa56b', '#f0a050', '#7a6ad8', '#8b5a3c', '#ec7fbf', '#d9468f', '#d8352f', '#2f8fd8', '#f08a2f', '#1d4fa3', '#6b6b78', '#8a5a44', '#2f8a4f'];
 const SIGN_TXT = ['#fff', '#d33', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#fff'];
 export function signAtlas(aniso) {
   const c = cv(1024, 512), x = c.getContext('2d');
@@ -38,7 +38,7 @@ export function signAtlas(aniso) {
     const cx = (k % 4) * 256, cy = Math.floor(k / 4) * 128;
     x.fillStyle = SIGN_COL[k]; x.fillRect(cx, cy, 256, 128);
     x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(cx + 6, cy + 6, 244, 116 - 0); x.fillStyle = SIGN_COL[k]; x.fillRect(cx + 10, cy + 10, 236, 108);
-    x.fillStyle = SIGN_TXT[k]; x.font = '800 ' + (t.length > 7 ? 38 : 48) + 'px Nunito,Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = SIGN_TXT[k]; x.font = '800 ' + (t.length > 12 ? 24 : t.length > 7 ? 38 : 48) + 'px Nunito,Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(t, cx + 128, cy + 66);
   });
   const t = mk(c, { aniso }); return t;

@@ -41,14 +41,19 @@ export class Garage {
       if (u >= .55) { this.lady.visible = false; this.bikeOnly.group.visible = false; g.visible = true; g.position.set(BX, .12 * Math.sin(Math.PI * (u - .55) / .45), BZ); g.rotation.y = HEAD_OUT; }
       if (u >= 1) { this.phase = 'ready'; g.position.set(BX, 0, BZ); this.banner('🚲 Pronta! Toque em ▶ para sair'); }
     } else if (this.phase === 'ready') { g.visible = true; g.position.set(BX, 0, BZ); g.rotation.y = HEAD_OUT; }
-    else if (this.phase === 'leaving') {
-      this.v = Math.min(3.2, this.v + 1.6 * dt);
-      const turning = this.x < 5.4;
-      if (turning) this.th = Math.max(-Math.PI, this.th - 1.25 * dt);
+    else if (this.phase === 'leaving') { // sai rolando até a calçada
+      this.v = Math.min(2.4, this.v + 1.6 * dt);
+      this.x += Math.sin(this.th) * this.v * dt; g.position.set(this.x, 0, this.z); g.rotation.y = this.th;
+      if (this.x <= 6.7) { this.phase = 'closing'; this.t = 0; this.closeT = -.7; this.banner('🔘 Apertando o controle: fechando a garagem'); }
+    } else if (this.phase === 'closing') { // para, olha para trás e fecha o portão com o controle
+      this.v = Math.max(0, this.v - 3.5 * dt); this.x += Math.sin(this.th) * this.v * dt; g.position.set(this.x, 0, this.z);
+      this.closeT += dt; if (this.closeT > 0) this.world.setDoor(1 - clamp(this.closeT / 2.6, 0, 1));
+      const hd = g.userData.head; if (hd) hd.rotation.y = -1.15 * Math.min(1, this.t / .6) * (this.closeT < 2.9 ? 1 : Math.max(0, 1 - (this.closeT - 2.9) / .5));
+      if (this.closeT > 3.4) { this.world.setDoor(0); if (hd) hd.rotation.y = 0; this.phase = 'turning'; this.t = 0; }
+    } else if (this.phase === 'turning') { // vira para a rua e segue
+      this.v = Math.min(3.2, this.v + 1.6 * dt); this.th = Math.max(-Math.PI, this.th - 1.25 * dt);
       this.x += Math.sin(this.th) * this.v * dt; this.z += Math.cos(this.th) * this.v * dt;
       g.position.set(this.x, 0, this.z); g.rotation.y = this.th;
-      if (this.x < 7.2 && !this.remote) { this.remote = true; this.banner('🔘 Apertando o controle: fechando a garagem'); this.closeT = 0; }
-      if (this.remote) { this.closeT += dt; this.world.setDoor(1 - clamp(this.closeT / 2.2, 0, 1)); }
       if (this.th <= -Math.PI + .001) { this.phase = 'done'; this.S = -this.z; this.world.setDoor(0); this.tr.meLock = false; return true; }
     }
     return false;
@@ -57,8 +62,9 @@ export class Garage {
   cam(camera, view) {
     if (window.__gcam) { window.__gcam(camera); return; }
     const me = this.tr.me.group, ph = this.phase;
+    if (ph === 'closing') { camera.position.set(2.2, 1.7, BZ + 4.6); camera.lookAt(7.4, 1.25, BZ - .3); return; }
     if (view !== 'first') {
-      const tx = ph === 'leaving' ? me.position.x : BX - .5, tz = ph === 'leaving' ? me.position.z : BZ;
+      const mv = ph === 'leaving' || ph === 'turning', tx = mv ? me.position.x : BX - .5, tz = mv ? me.position.z : BZ;
       camera.position.set(.4, 2.1, BZ + 4.2); camera.lookAt(tx + 1.2, 1.0, tz - .4); return;
     }
     const eye = this.tr.me.group.userData.eye;

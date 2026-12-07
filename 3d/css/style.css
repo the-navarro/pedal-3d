@@ -74,3 +74,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efff;font-family:Nu
 .fade.metro span{position:relative;z-index:2;text-align:center;line-height:1.6}
 .mt-train{font-size:56px;display:block;animation:mtb .5s ease-in-out infinite alternate}.mt-train.go{animation:mtg 1.6s linear infinite}
 @keyframes mtl{to{background-position:-64px 0}}@keyframes mtb{to{transform:translateY(-6px)}}@keyframes mtg{0%{transform:translateX(-120px)}100%{transform:translateX(120px)}}
+
+.fit{background:#fff4fa;border:2px solid #f2bde0;border-radius:14px;padding:10px;margin-bottom:8px;font-size:13px;line-height:1.9}.fit .btn{padding:4px 10px;font-size:12px}
+#panel.fitting .card{max-height:48vh}
