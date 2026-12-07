@@ -287,6 +287,17 @@ export class World {
     c.bx(F, 6.45, 6.6, g0 + .3, g1 - .3, 1.0, 2.1, '#fff7e8'); c.bx(F, 6.4, 6.46, g0 + .4, g1 - .4, 1.2, 1.9, '#ffd1e6');       // quadro/pôster no fundo
     F.ball(c.X(6.2), 1.0, -(g1 - .5), .22, '#6fb98a', .3, .22, 1); F.tube([c.X(6.2), 0, -(g1 - .5)], [c.X(6.2), .55, -(g1 - .5)], .13, '#d98d78', .15, 7); // vaso de planta
     [[3.9, '#ffffff'], [4.1, '#ff8fc6']].forEach(([d, col]) => { F.tube([c.X(d), 1.9, -L0 - .1], [c.X(d), 1.6, -L0 - .1], .02, '#5d5868', .02, 4); F.ball(c.X(d), 1.52, -L0 - .12, .13, col, .09, .13, 1); }); // capacetes no gancho
+    // faixas de alerta na entrada, faixas coloridas nas paredes e luminoso
+    for (let k = 0; k < 6; k++) c.bx(B.decal, .3, 1.0, g0 + .05 + k * .55, g0 + .05 + k * .55 + .27, .022, .022, k % 2 ? '#3b3744' : '#ffd27a', { sides: false });
+    c.bx(F, .3, 6.5, L0, L0 + .03, .9, 1.12, '#ec7fbf'); c.bx(F, .3, 6.5, L1 - .03, L1, .9, 1.12, '#7ac0f0');
+    B.glow.box(c.X(6.5), 2.2, -(g0 + .7), c.X(6.4), 2.5, -(g1 - .7), '#ff8fd0');                                               // luminoso rosa
+    c.bx(F, 6.38, 6.46, (g0 + g1) / 2 - .3, (g0 + g1) / 2 + .3, 2.55, 2.85, '#fff'); c.bx(F, 6.34, 6.38, (g0 + g1) / 2 - .02, (g0 + g1) / 2 + .02, 2.62, 2.8, '#5d5868'); // relógio
+    c.bx(F, 5.55, 5.9, L1 - .5, L1 - .12, 1.0, 1.2, '#e5484d'); c.bx(F, 5.62, 5.82, L1 - .38, L1 - .24, 1.2, 1.27, '#3b3744');   // caixa de ferramentas
+    for (let k = 0; k < 3; k++) F.tube([c.X(1.1), k * .22, -(L0 + .55)], [c.X(1.1), k * .22 + .2, -(L0 + .55)], .3, '#3a3642', .3, 12);   // pneus empilhados
+    F.ball(c.X(1.9), .3, -(L0 + .5), .3, '#ffd27a', .3, .3, 1);                                                                 // bola
+    c.bx(F, .55, 1.25, L1 - .72, L1 - .1, 0, 1.15, '#cfe8ff'); c.bx(F, .5, .56, L1 - .3, L1 - .24, .6, .95, '#8c8aa0');           // frigobar
+    F.tube([c.X(.9), 0, -(L0 + .45)], [c.X(.9), .6, -(L0 + .45)], .2, '#7a7488', .24, 10);                                      // lixeira
+    for (let k = 0; k < 8; k++) { const zz = g0 + .25 + k * (DOOR_W - .5) / 7, y = 2.52 - .08 * Math.sin(k * 1.7); for (const d of [2.2, 4.6]) B.glow.box(c.X(d) - .05, y, -zz - .05, c.X(d) + .05, y + .1, -zz + .05, ['#ffd27a', '#ff8fd0', '#8fd6ff', '#b79cff'][k % 4]); } // luzinhas
     B.glow.box(c.X(3.2) - .5, 2.55, -(g0 + g1) / 2 - .06, c.X(3.2) + .5, 2.62, -(g0 + g1) / 2 + .06, '#ffffff');                // lâmpada de teto
     B.pool.quad([c.X(3.2) - 2.2, .03, -(g0 + g1) / 2 + 2.2], [c.X(3.2) + 2.2, .03, -(g0 + g1) / 2 + 2.2], [c.X(3.2) + 2.2, .03, -(g0 + g1) / 2 - 2.2], [c.X(3.2) - 2.2, .03, -(g0 + g1) / 2 - 2.2], '#fff', [[0, 0], [1, 0], [1, 1], [0, 1]]);
     c.bx(B.tex, 6.6, 6.6 + 9.6, s0 + 1.6, s1 - 1.6, 0, 6.4, wc, { uv: c.uv(777), top: wc });
