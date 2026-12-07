@@ -4,10 +4,11 @@ import { World, LN, SCN } from './world.js';
 import { Traffic } from './traffic.js';
 import { setActorNight } from './actors.js';
 import { clamp } from './util.js';
-import { G, add as addMoney, fine, brl, onChange } from './state.js';
+import { G, add as addMoney, fine, brl, onChange, save } from './state.js';
 import { sig, STOP, hasSig } from './lights.js';
 import { crossC } from './world.js';
 import { Garage } from './garage.js';
+import { MetroSet, buildShop, SHOP_X } from './sets.js';
 import { Game, palFromEquip } from './game.js';
 import { FEMALE } from './actors.js';
 import { ROUTE, zoneAt, streetAt, STATIONS } from './route.js';
@@ -33,6 +34,11 @@ const camera = new THREE.PerspectiveCamera(70, 1, .3, 420);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
 const traffic = new Traffic(scene);
 const garage = new Garage(scene, world, traffic, t => banner(t));
+const metro = new MetroSet(scene, { traffic, garage, banner: t => banner(t), pal: () => palFromEquip().pal, extras: () => palFromEquip().extras });
+let shopSet = null, shopKind = null;
+function enterShop(cat) { if (!shopSet || shopKind !== cat) { if (shopSet) scene.remove(shopSet); shopSet = buildShop(cat); shopSet.position.set(SHOP_X, 0, 0); scene.add(shopSet); shopKind = cat; } shopSet.visible = true; traffic.meLock = true; traffic.me.group.position.set(SHOP_X, 0, 1.3); traffic.me.group.rotation.y = Math.PI; }
+function leaveShop() { if (shopSet) shopSet.visible = false; if (phase === 'ride') traffic.meLock = false; }
+document.addEventListener('DOMContentLoaded', () => {});
 let phase = 'ride', fittingOn = false;
 function startGarage() { phase = 'garage'; S = 0; vNow = 0; speed = 0; hud(); const e = palFromEquip(); garage.start(e.pal, e.extras); $('b-play').textContent = '⏳'; }
 function dress() { const e = palFromEquip(); traffic.setMe(e.pal, e.extras); garage.pal = e.pal; buildCockpit(e.pal); }
@@ -63,19 +69,18 @@ function buildCockpit(pal) {
 
 const marksSeen = new Set(); let markT = 0;
 function metroTrip(dest, km) {
-  const f = $('fade'), sp = f.querySelector('span'); f.classList.add('metro', 'on');
-  sp.innerHTML = '<div class="mt-train">🚇</div>⬇️ Descendo para a plataforma…';
-  setTimeout(() => { sp.innerHTML = '<div class="mt-train go">🚇💨</div>' + dest.line + '<br>Rumo a ' + dest.name; }, 900);
-  setTimeout(() => { sp.innerHTML = '<div class="mt-train">🚉</div>Chegando em ' + dest.name + '<br>⬆️ Subindo para a rua…'; }, 2600);
-  setTimeout(() => { f.classList.remove('metro'); }, 3500);
-  setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 3300);
+  const here = STATIONS.reduce((a, st) => Math.abs(st.m - S) < Math.abs(a.m - S) ? st : a), f = $('fade'); f.querySelector('span').textContent = '🚇 ' + here.name; f.classList.add('on');
+  setTimeout(() => { phase = 'metro'; metro.start(here, dest, km, () => {
+    f.querySelector('span').textContent = '🚇 ' + dest.name; f.classList.add('on'); $('metro-skip').hidden = true;
+    setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; phase = 'ride'; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; setTimeout(() => { f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 300); }, 500);
+  }); $('metro-skip').hidden = false; f.classList.remove('on'); }, 600);
 }
-Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED, scene3d: scene, fitting: on => { fittingOn = on; $('panel').classList.toggle('fitting', on); } });
+Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED, scene3d: scene, world2: world, go: id => transitionTo(id), fitting: (on, cat) => { fittingOn = on; $('panel').classList.toggle('fitting', on); if (on) enterShop(cat || 'roupas'); else leaveShop(); } });
 function announceMarks() {
   for (const m of world.marksList()) {
     const k1 = m.name + m.s + 'a', k2 = m.name + m.s + 'b';
     if (!marksSeen.has(k1) && S > m.s - 120 && S < m.s) { marksSeen.add(k1); banner('📍 Chegando: ' + m.name); }
-    if (!marksSeen.has(k2) && Math.abs(S - m.s) < 15) { marksSeen.add(k2); banner('🎉 ' + m.name + '!'); }
+    if (!marksSeen.has(k2) && Math.abs(S - m.s) < 15) { marksSeen.add(k2); banner('🎉 ' + m.name + '!'); if (['MASP', 'Catedral', 'Theatro', 'Oca', 'Obelisco', 'Ponte', 'Monumento'].some(t => m.name.includes(t))) { G.tourN = (G.tourN || 0) + 1; save(); } }
   }
 }
 
@@ -152,6 +157,7 @@ function settle() { world.update(S, T, camera.position, 99); } // constrói tudo
 const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
 function mirrorUI() { const el = $('mirror'); el.hidden = true; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
 $('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
+$('metro-skip').onclick = () => metro.skip();
 $('b-reset').onclick = () => { if (SCN[scene_id].route) { startGarage(); return; } vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
 $('b-play').onclick = () => {
   if (phase === 'garage') { garage.go(); return; } playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
@@ -160,7 +166,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 function placeCamera(t) {
   const me = traffic.me.group, eye = me.userData.eye, bob = Math.sin(traffic.myCrank * 2) * .0012;
   me.visible = view === 'side' || !!window.__camOverride || fittingOn;
-  if (fittingOn) { const a = t * .5; camera.position.set(LN.user + Math.sin(a) * 2.6, 1.5, -S - Math.cos(a) * 2.6); camera.lookAt(LN.user, .25, -S); return; } // provador: câmera gira em volta de você
+  if (fittingOn) { const a = t * .5; camera.position.set(SHOP_X + Math.sin(a) * 2.6, 1.5, 1.3 + Math.cos(a) * 2.6); camera.lookAt(SHOP_X, .25, 1.3); return; } // provador: câmera gira em volta de você
   if (window.__camOverride) return window.__camOverride(camera, S, traffic);
   if (view === 'first') {
     camera.position.set(LN.user, eye[1] + bob, -S - eye[2]);
@@ -178,6 +184,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   const prevS = S;
+  if (phase === 'metro') { T += dt; metro.update(dt); metro.cam(camera); renderer.render(scene, camera); return; }
   if (phase === 'garage') {
     T += dt; traffic.update(S, T, dt, 0, S); world.updateSignals(T); Game.update(0, S, 0);
     if (garage.update(dt, T)) { phase = 'ride'; S = garage.S; vNow = 3.2; speed = 14; playing = true; $('b-play').textContent = '❚❚'; if (window.__embedGarageDone) window.__embedGarageDone(); }
@@ -186,7 +193,7 @@ function frame(now) {
     world.update(S, T, camera.position, 1); renderer.render(scene, camera); return;
   }
   if (!EMBED && speed > Game.maxKmh()) { speed = Game.maxKmh(); }
-  if (playing && !Game.panelOpen) { if (vNow > .5) vNow = Math.max(.3, vNow - grade(S) * 4 * dt); vNow += clamp(speed / 3.6 - vNow, -3.2 * dt, 1.4 * dt); S += vNow * dt; if (S < 0) { S = 0; vNow = Math.max(0, vNow); } T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
+  if (playing && !Game.panelOpen) { if (vNow > .5) vNow = Math.max(.3, vNow - grade(S) * 4 * dt); vNow += clamp(speed / 3.6 - vNow, -(window.__wet ? 1.5 : 3.2) * dt, 1.4 * dt); S += vNow * dt; if (S < 0) { S = 0; vNow = Math.max(0, vNow); } T += dt; if (vNow > .1) elapsed += dt; } else dt = 0;
   if (world.tr && !world.tr.cfg && S >= world.tr.seam) { world.tr.cfg = true; const sc = world.tr.to, k = sc.kind; traffic.configure({ cars: sc.cars, peds: k === 'city' || k === 'town' || k === 'park', cross: k === 'city' || k === 'town' }); }
   traffic.update(S, T, dt, vNow, prevS);
   if (dt > 0) rules(prevS);

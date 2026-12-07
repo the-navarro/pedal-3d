@@ -116,6 +116,7 @@ export function makeCyclist(pal, withLantern = true, extras = {}) {
   st.tube(S0, [0, .96, -.22], .014, dk); st.box(-.06, .955, -.36, .06, .99, -.06, '#46404e');
   [-1, 1].forEach(sx => st.tube([sx * .28, 1.1, .22], [sx * .36, 1.1, .22], .022, '#2e2a35', .022, 6)); // manoplas
   st.box(-.04, .62, .43, .04, .78, .5, fc); // paralama/farol
+  if (extras && extras.bau) { st.box(-.2, .9, -.66, .2, .94, -.3, '#9a6f2a'); st.box(-.22, .94, -.68, .22, 1.22, -.28, '#e8a84b'); st.box(-.23, 1.22, -.69, .23, 1.27, -.27, '#f4c36a'); }
   if (extras && extras.basket) { // cestinha
     const bc = '#d9a85b', bd = '#b88740';
     st.box(-.2, .93, .34, .2, .96, .64, bd); st.box(-.2, .96, .34, -.17, 1.17, .64, bc); st.box(.17, .96, .34, .2, 1.17, .64, bc); st.box(-.2, .96, .61, .2, 1.17, .64, bc); st.box(-.2, .96, .34, .2, 1.17, .37, bc);
