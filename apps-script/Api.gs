@@ -1,20 +1,9 @@
 /**
- * API JSON para o app 3D (Pedal 3D). Arquivo NOVO: crie "Api.gs" e cole tudo.
+ * API JSON para o app no GitHub Pages. Arquivo "Api.gs" (substitua o conteúdo inteiro).
  * Não altera suas funções existentes (getAppData, saveWorkout, deleteWorkout, Saude.gs).
  *
- * PASSOS:
- * 1) No Código.gs, SUBSTITUA a função doGet inteira por esta:
- *
- *    function doGet(e) {
- *      if (e && e.parameter && e.parameter.action) return apiHandle_(e.parameter);
- *      return HtmlService.createHtmlOutputFromFile('Index')
- *        .setTitle(APP_CONFIG.APP_NAME)
- *        .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
- *    }
- *
- * 2) Rode UMA vez a função  criarTokenApi  (menu Executar). Veja o token em Execuções/Registros.
- * 3) Implantar > Gerenciar implantações > Editar > Nova versão > Implantar.
- * 4) No app 3D, cole a URL /exec e o token quando ele pedir.
+ * Funciona por POST (fetch) e também por GET com "callback" (JSONP), que não depende de CORS.
+ * Token: NÃO é exigido, a menos que você crie a propriedade de script EXIGIR_TOKEN = sim.
  */
 
 function criarTokenApi() {
@@ -27,37 +16,46 @@ function criarTokenApi() {
 
 function doPost(e) {
   let p = {};
-  try { p = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return apiOut_({ ok: false, error: 'JSON inválido' }); }
+  try { p = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return apiOut_({ ok: false, error: 'JSON inválido' }, ''); }
   return apiHandle_(p);
 }
 
+/** Chamado pelo doGet do Código.gs quando vem ?action=... */
 function apiHandle_(p) {
+  return apiOut_(apiRoute_(p), p && p.callback);
+}
+
+function apiRoute_(p) {
   try {
-    // Token só é exigido se você criar a propriedade EXIGIR_TOKEN = sim (Propriedades do script).
     const props = PropertiesService.getScriptProperties();
-    if (props.getProperty('EXIGIR_TOKEN') === 'sim' && String(p.token || '') !== props.getProperty('API_TOKEN')) return apiOut_({ ok: false, error: 'Token inválido' });
-    const d = p.data || {};
+    if (props.getProperty('EXIGIR_TOKEN') === 'sim' && String(p.token || '') !== props.getProperty('API_TOKEN')) return { ok: false, error: 'Token inválido' };
+    let d = p.data || {};
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (err) { d = {}; } }
     switch (String(p.action)) {
-      case 'getAppData':          return apiOut_({ ok: true, data: getAppData() });
-      case 'saveWorkout':         return apiOut_({ ok: true, data: saveWorkout(d) });
-      case 'deleteWorkout':       return apiOut_({ ok: true, data: deleteWorkout(d.id || p.id) });
-      case 'getSaudeData':        return apiOut_({ ok: true, data: getSaudeData() });
-      case 'saveMounjaroDose':    return apiOut_({ ok: true, data: saveMounjaroDose(d) });
-      case 'deleteMounjaroDose':  return apiOut_({ ok: true, data: deleteMounjaroDose(d.id || p.id) });
-      case 'savePeso':            return apiOut_({ ok: true, data: savePeso(d) });
-      case 'deletePeso':          return apiOut_({ ok: true, data: deletePeso(d.id || p.id) });
-      case 'saveSaudeConfig':     return apiOut_({ ok: true, data: saveSaudeConfig(d) });
-      case 'getGame':             return apiOut_({ ok: true, data: apiGame_(null) });
-      case 'saveGame':            return apiOut_({ ok: true, data: apiGame_(d) });
-      default:                    return apiOut_({ ok: false, error: 'Ação desconhecida' });
+      case 'getAppData':          return { ok: true, data: getAppData() };
+      case 'saveWorkout':         return { ok: true, data: saveWorkout(d) };
+      case 'deleteWorkout':       return { ok: true, data: deleteWorkout(d.id || p.id) };
+      case 'getSaudeData':        return { ok: true, data: getSaudeData() };
+      case 'saveMounjaroDose':    return { ok: true, data: saveMounjaroDose(d) };
+      case 'deleteMounjaroDose':  return { ok: true, data: deleteMounjaroDose(d.id || p.id) };
+      case 'savePeso':            return { ok: true, data: savePeso(d) };
+      case 'deletePeso':          return { ok: true, data: deletePeso(d.id || p.id) };
+      case 'saveSaudeConfig':     return { ok: true, data: saveSaudeConfig(d) };
+      case 'getGame':             return { ok: true, data: apiGame_(null) };
+      case 'saveGame':            return { ok: true, data: apiGame_(d) };
+      default:                    return { ok: false, error: 'Ação desconhecida' };
     }
   } catch (err) {
-    return apiOut_({ ok: false, error: String(err && err.message || err) });
+    return { ok: false, error: String(err && err.message || err) };
   }
 }
 
-function apiOut_(o) {
-  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+function apiOut_(o, cb) {
+  const json = JSON.stringify(o);
+  if (cb && /^[A-Za-z0-9_.]+$/.test(String(cb))) {
+    return ContentService.createTextOutput(String(cb) + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
 /** Progresso do jogo 3D (dinheiro, itens, conquistas) numa aba própria "Jogo3D". */
