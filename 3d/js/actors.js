@@ -49,8 +49,8 @@ export function buildCar(body, lights, type, color) {
   body.rbox(-hw + .07, .24, -L / 2 - .01, hw - .07, .46, -L / 2 + .16, dark, .5);
   body.rbox(-hw + .07, .24, L / 2 - .16, hw - .07, .46, L / 2 + .01, dark, .5);
   const y0 = T.bt, y1 = T.h1, cz0 = -L * .3, cz1 = L * .24, tz0 = type === 2 ? -L * .3 : -L * .2, tz1 = type === 0 ? L * .12 : L * .06;
-  body.prism([[-hw + .06, y0, cz0], [hw - .06, y0, cz0], [hw - .06, y0, cz1], [-hw + .06, y0, cz1]],
-    [[-hw + .2, y1, tz0], [hw - .2, y1, tz0], [hw - .2, y1, tz1], [-hw + .2, y1, tz1]], glass, col);
+  body.rbox(-hw + .08, y0 - .06, cz0, hw - .08, y1 - .05, cz1, glass, .5);                                                     // cabine arredondada (vidros)
+  body.rbox(-hw + .12, y1 - .22, Math.min(tz0, cz1 - .3), hw - .12, y1 + .05, Math.max(tz1, cz0 + .3), col, .42);              // teto
   const wm = new THREE.CylinderGeometry(.31, .31, .22, 10).rotateZ(Math.PI / 2);
   [[-1, .3], [1, .3], [-1, -.3], [1, -.3]].forEach(([sx, k]) => body.geom(wm, new THREE.Matrix4().makeTranslation(sx * (hw - .08), .31, (k > 0 ? 1 : -1) * L * .31), '#26222c'));
   lights.box(-.7, .55, L / 2 - .02, -.34, .7, L / 2 + .03, '#fff6cf'); lights.box(.34, .55, L / 2 - .02, .7, .7, L / 2 + .03, '#fff6cf');
