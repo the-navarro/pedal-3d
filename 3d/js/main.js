@@ -19,6 +19,7 @@ const savePrefs = o => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(Ob
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const EMBED = Q.has('embed'); if (EMBED) document.body.classList.add('embed');
 const P = loadPrefs();
+let hq = P.hq !== false;
 
 const TOUR = ['route', 'beach', 'field', 'town', 'forest', 'mountain', 'sunset', 'ibira', 'masp', 'se', 'teatro', 'ponte', 'urban', 'night'];
 let scene_id = Q.get('scene') || P.scene || 'urban'; if (!SCN[scene_id]) scene_id = 'urban';
@@ -28,7 +29,8 @@ let mirror = EMBED ? 0 : Number(P.mirror) || 0, vNow = 0, S = Number(Q.get('s'))
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 let dpr = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.18;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, .3, 420);
 const world = new World(scene, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
@@ -75,7 +77,7 @@ function metroTrip(dest, km) {
     setTimeout(() => { S = dest.m; vNow = 0; speed = 0; elapsed += km * 1000 / 9.7; phase = 'ride'; world.update(S, T, new THREE.Vector3(0, 0, -S), 99); traffic.lastS = 1e9; setTimeout(() => { f.classList.remove('on'); banner('🚇 Você chegou: ' + dest.name); }, 300); }, 500);
   }); $('metro-skip').hidden = false; f.classList.remove('on'); }, 600);
 }
-Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED, scene3d: scene, world2: world, go: id => transitionTo(id), fitting: (on, cat) => { fittingOn = on; $('panel').classList.toggle('fitting', on); if (on) enterShop(cat || 'roupas'); else leaveShop(); } });
+Game.init(scene, { S: () => S, speed: () => vNow, scene: () => scene_id, world, banner: t => banner(t), dress, metro: metroTrip, ride: () => phase === 'ride' && !Game.panelOpen, embed: EMBED, scene3d: scene, meGroup: () => traffic.me.group, world2: world, go: id => transitionTo(id), fitting: (on, cat) => { fittingOn = on; $('panel').classList.toggle('fitting', on); if (on) enterShop(cat || 'roupas'); else leaveShop(); } });
 function announceMarks() {
   for (const m of world.marksList()) {
     const k1 = m.name + m.s + 'a', k2 = m.name + m.s + 'b';
@@ -158,6 +160,8 @@ const rearCam = new THREE.PerspectiveCamera(66, 2.4, .3, 400);
 function mirrorUI() { const el = $('mirror'); el.hidden = true; $('mirror-lbl').textContent = mirror === 2 ? '🪞 Retrovisor (zoom)' : '🪞 Retrovisor'; $('b-mirror').style.background = mirror ? 'linear-gradient(135deg,#ec7fbf,#a78bfa)' : ''; }
 $('b-mirror').onclick = () => { mirror = (mirror + 1) % 3; savePrefs({ mirror }); mirrorUI(); };
 $('metro-skip').onclick = () => metro.skip();
+$('b-quality').onclick = () => { hq = !hq; savePrefs({ hq }); $('b-quality').style.opacity = hq ? 1 : .45; banner(hq ? '✨ Sombras suaves ligadas' : '⚡ Modo econômico (sem sombras)'); };
+$('b-quality').style.opacity = hq ? 1 : .45;
 $('b-reset').onclick = () => { if (SCN[scene_id].route) { startGarage(); return; } vNow = 0; S = 0; lastZone = null; mall = arrived = false; T = 0; elapsed = 0; traffic.setIdleLeader(); hud(); };
 $('b-play').onclick = () => {
   if (phase === 'garage') { garage.go(); return; } playing = !playing; $('b-play').textContent = playing ? '❚❚' : '▶'; };
@@ -200,6 +204,7 @@ function frame(now) {
   world.updateSignals(T);
   Game.update(dt, S, vNow); Extras.update(dt, S, vNow, camera); if ((markT += dt) > .5) { markT = 0; announceMarks(); }
   if (dragX == null) lookYaw *= Math.exp(-dt * 1.8); { const hh = traffic.me.group.userData.head; if (hh) hh.rotation.y = clampH(lookYaw) * .9; if (window.__embedTick) window.__embedTick(); }
+  { const sn = world.sun, tx = LN.user, tz = camera.position.z - 14; sn.target.position.set(tx, 0, tz); sn.position.set(tx - 30, 60, tz - 20); sn.castShadow = hq && !fittingOn && phase !== 'metro'; }
   placeCamera(T); camPitch += (grade(S) * .5 - camPitch) * Math.min(1, dt * 1.5); camera.rotateX(camPitch);
   world.update(S, T, camera.position, 1);
   { // guidão (1ª pessoa) e retrovisor no guidão
@@ -220,7 +225,7 @@ function frame(now) {
   if (frame.n++ % 20 === 0) hud();
   // qualidade adaptativa: se ficar pesado, baixa a resolução
   slow = dt > .03 ? slow + 1 : Math.max(0, slow - 1);
-  if (slow > 90 && dpr > 1) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); resize(); slow = 0; }
+  if (slow > 90 && dpr > 1) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); resize(); slow = 0; } else if (slow > 150 && hq) { hq = false; $('b-quality').style.opacity = .45; banner('⚡ Modo econômico ativado para poupar bateria'); slow = 0; }
 }
 frame.n = 0;
 

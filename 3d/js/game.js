@@ -139,12 +139,32 @@ export const Game = {
     const box = new THREE.Mesh(new THREE.BoxGeometry(.28, .22, .3), new THREE.MeshLambertMaterial({ color: kind === 'shop' ? '#e8b878' : '#ffffff' })); box.position.set(-.18, .95, .22); if (kind === 'shop') g.add(box);
     this.ctx.scene3d.add(g); this.npc = { g, kind, target, said: false, t: 0, react: 0 };
   },
-  clearNpc() { if (this.npc) { this.ctx.scene3d.remove(this.npc.g); this.npc = null; } },
+  clearNpc() { if (this.npc) { this.ctx.scene3d.remove(this.npc.g); this.npc = null; } this.ho = null; },
   npcReact(text) { if (!this.npc) return; this.npc.react = 2.5; this.ctx.banner(text); },
+  /** entrega o pacote: o pacote voa entre a ciclista e a pessoa, que dá um passo à frente, se inclina para pegar/entregar e depois vai embora andando */
+  startHandover(kind) {
+    const n = this.npc; if (!n) return; const me = this.ctx.meGroup(); n.g.rotation.order = 'YXZ';
+    const pkg = new THREE.Mesh(new THREE.BoxGeometry(.3, .24, .32), new THREE.MeshLambertMaterial({ color: kind === 'pickup' ? '#e8b878' : '#ffffff' })); pkg.position.copy(n.g.position); pkg.position.y = 1.0; this.ctx.scene3d.add(pkg);
+    if (kind === 'drop' && this.rackPkg) { me.remove(this.rackPkg); this.rackPkg = null; }
+    this.ho = { kind, t: 0, pkg, from: pkg.position.clone() }; n.x0 = n.g.position.x; n.leave = false;
+  },
+  updateHandover(dt) {
+    const h = this.ho, n = this.npc; if (!h || !n) { this.ho = null; return; } h.t += dt; const g = n.g, me = this.ctx.meGroup(), u = h.t, E = x => x * x * (3 - 2 * x), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const rider = new THREE.Vector3(me.position.x + .25, 1.05, me.position.z - .15);
+    const k1 = E(cl(u / 1.0, 0, 1)), k2 = E(cl((u - 1.0) / 1.0, 0, 1)), k3 = cl((u - 2.0) / 1.6, 0, 1);
+    // 1) a pessoa se aproxima e se inclina
+    g.position.x = n.x0 - (n.x0 - 4.5) * k1 * (1 - k3 * 0) + (k3 > 0 ? (n.x0 - 4.5) * 0 : 0); g.rotation.x = .38 * k1 * (1 - cl((u - 2.0) / .5, 0, 1)); if (u < 1.0) animPed(g, u * 10);
+    // 2) o pacote atravessa o espaço entre as duas pessoas
+    const hand = new THREE.Vector3(g.position.x - .1, 1.0, g.position.z), A = h.kind === 'pickup' ? hand : rider, B = h.kind === 'pickup' ? rider : hand;
+    h.pkg.position.lerpVectors(A, B, k2); h.pkg.position.y += Math.sin(Math.PI * k2) * .35;
+    if (u >= 2.0 && !h.done) { h.done = true; if (h.kind === 'pickup') { const r = new THREE.Mesh(new THREE.BoxGeometry(.3, .24, .32), new THREE.MeshLambertMaterial({ color: '#e8b878' })); r.position.set(0, 1.12, -.42); me.add(r); this.rackPkg = r; this.ctx.scene3d.remove(h.pkg); } else { h.pkg.visible = true; } }
+    // 3) agradece e vai embora andando para dentro do prédio
+    if (u >= 2.0) { const w = cl((u - 2.4) / 1.8, 0, 1); g.rotation.y = -Math.PI / 2 + (Math.PI) * cl((u - 2.2) / .5, 0, 1) * 0; if (w > 0) { g.rotation.y = Math.PI / 2; g.position.x = 4.5 + w * 3.4; animPed(g, u * 10); g.rotation.x = 0; } else { g.position.y = Math.abs(Math.sin(u * 8)) * .06; } if (w >= 1) { if (h.kind === 'drop') this.ctx.scene3d.remove(h.pkg); this.clearNpc(); this.ho = null; } }
+  },
   updateNpc(dt, S) {
+    if (this.ho) { this.updateHandover(dt); if (this.ho) return; }
     const n = this.npc; if (!n) return; n.t += dt; const g = n.g, d = n.target - S;
-    animPed(g, 0); g.position.y = n.react > 0 ? Math.abs(Math.sin(n.t * 7)) * .12 : Math.abs(Math.sin(n.t * 2.4)) * .03; g.rotation.y = -Math.PI / 2 + Math.sin(n.t * 1.6) * .25;
-    if (n.react > 0) { n.react -= dt; if (n.react <= 0 && n.leave) this.clearNpc(); }
+    animPed(g, 0); g.position.y = Math.abs(Math.sin(n.t * 2.4)) * .03; g.rotation.y = -Math.PI / 2 + Math.sin(n.t * 1.6) * .25;
     if (!n.said && Math.abs(d) < 32 && d > -4) { n.said = true; this.ctx.banner(n.kind === 'shop' ? '🧑‍🍳 “Oi! Seu pedido está pronto, é aqui!”' : '🙋 “Oi! Sou eu quem pediu, pode entregar aqui!”'); }
     if (d < -35) this.clearNpc();
   },
@@ -162,8 +182,8 @@ export const Game = {
   },
   orderStep() {
     const o = this.order;
-    if (o.stage === 0) { this.npcReact('🧑‍🍳 “Aqui está! Boa entrega!” 📦'); if (this.npc) this.npc.leave = true; o.stage = 1; o.target = o.sDrop; this.spawnNpcLater = 2.6; this.ctx.banner('📦 Pedido retirado! Entregue em ' + o.drop); }
-    else { this.npcReact('🙋 “Obrigada! Que rápido! 😊”'); if (this.npc) this.npc.leave = true; const tip = Math.random() < .3 ? Math.round(Math.random() * 400) / 100 : 0; add(o.value + tip); G.delivered++; noteRecord('tip', o.value + tip); save(); this.ctx.banner('💰 Entrega concluída: +' + brl(o.value + tip) + (tip ? ' (gorjeta ' + brl(tip) + ')' : '')); this.order = null; this.marker.visible = false; this.offerT = 5 + Math.random() * 4; }
+    if (o.stage === 0) { this.ctx.banner('🧑‍🍳 “Aqui está! Boa entrega!” 📦'); this.startHandover('pickup'); o.stage = 1; o.target = o.sDrop; this.spawnNpcLater = 2.6; this.ctx.banner('📦 Pedido retirado! Entregue em ' + o.drop); }
+    else { this.ctx.banner('🙋 “Obrigada! Que rápido! 😊”'); this.startHandover('drop'); const tip = Math.random() < .3 ? Math.round(Math.random() * 400) / 100 : 0; add(o.value + tip); G.delivered++; noteRecord('tip', o.value + tip); save(); this.ctx.banner('💰 Entrega concluída: +' + brl(o.value + tip) + (tip ? ' (gorjeta ' + brl(tip) + ')' : '')); this.order = null; this.marker.visible = false; this.offerT = 5 + Math.random() * 4; }
   },
   missionPanel() { this.view = 'mission'; this.open('<div class="ph-top"><button data-g="phone">‹</button><b>🎯 Missões de hoje</b><button data-g="close">✕</button></div><div class="body">' + missionsHtml() + '<h4>🏅 Seus recordes</h4><p class="hint">' + recordsHtml() + '</p></div>'); },
   destPanel() {
@@ -230,7 +250,7 @@ export const Game = {
     this.energy = Math.max(0, this.energy - Math.abs(vNow) * dt * .0042);
     if (Object.keys(this.online).length && !this.order && this.offers.length < 4 && this.ctx.ride()) { this.offerT -= dt; if (this.offerT <= 0) { this.makeOffer(); this.offerT = 7 + Math.random() * 8; } }
     if (this.offers.length) { let ch = false; this.offers.forEach(f => f.life -= dt); const n0 = this.offers.length; this.offers = this.offers.filter(f => f.life > 0); if (this.offers.length !== n0) this.renderOffers(); }
-    if (this.spawnNpcLater > 0) { this.spawnNpcLater -= dt; if (this.spawnNpcLater <= 0 && this.order) this.spawnNpc('cust', this.order.target); }
+    if (this.spawnNpcLater > 0) { this.spawnNpcLater -= dt; if (this.spawnNpcLater <= 0 && this.order && !this.ho) this.spawnNpc('cust', this.order.target); else if (this.spawnNpcLater <= 0 && this.ho) this.spawnNpcLater = .3; }
     this.updateNpc(dt, S); this.updateCrowd(S);
     const o = this.order;
     if (o) {

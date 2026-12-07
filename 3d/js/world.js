@@ -58,9 +58,10 @@ export class World {
     this.foam = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8 })); this.foam.position.y = -.01; this.foam.visible = false; scene.add(this.sea, this.foam);
     const gg = new THREE.PlaneGeometry(1000, 1000, 1, 100).rotateX(-Math.PI / 2); gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3));
     this.ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: '#aab99f', vertexColors: true }));
-    this.ground.position.y = -.04; scene.add(this.road, this.ground);
+    this.ground.position.y = -.04; this.ground.receiveShadow = this.road.receiveShadow = true; scene.add(this.road, this.ground);
     this.hemi = new THREE.HemisphereLight('#fff', '#ccc', 2.5); this.sun = new THREE.DirectionalLight('#fff', 2);
-    this.sun.position.set(-30, 60, -20); scene.add(this.hemi, this.sun);
+    this.sun.position.set(-30, 60, -20); scene.add(this.hemi, this.sun, this.sun.target);
+    const sh = this.sun.shadow; sh.mapSize.set(1024, 1024); Object.assign(sh.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 230 }); sh.bias = -.0006; sh.normalBias = .05; sh.radius = 3;
     scene.fog = new THREE.Fog('#f6efff', 40, 190);
     // céu
     this.skyD = skyTex(ENV.day.top, ENV.day.bot); this.skyN = skyTex(ENV.night.top, ENV.night.bot);
@@ -206,7 +207,7 @@ export class World {
     } else natureBlock(B, kind, i, a, b);
     if (this.scn.route) STATIONS.forEach(st => { const m = Math.min(Math.max(st.m, a + 8), b - 8); if (st.m >= a && st.m < b) this.metro(B, m, st, i); });
     const g = new THREE.Group();
-    const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; g.add(m); if (name) g[name] = m; return m; };
+    const add = (mb, mat, name) => { if (mb.empty) return null; const m = new THREE.Mesh(mb.build(), mat); m.matrixAutoUpdate = false; m.castShadow = mat === this.mTex || mat === this.mFlat; m.receiveShadow = mat !== this.mGlow && mat !== this.mPool; g.add(m); if (name) g[name] = m; return m; };
     add(B.tex, this.mTex); add(B.flat, this.mFlat); add(B.decal, this.mDecal); add(B.glow, this.mGlow); add(B.sign, this.mSign); add(B.pool, this.mPool, 'pools');
     if (B.door) { const dm = new THREE.Mesh(B.door.geom.build(), this.mFlat); dm.position.y = 2.35; dm.userData.zc = B.door.z; g.add(dm); this.doorMesh = dm; this.setDoor(this.doorOpen || 0); }
     if (!B.lamps.empty) { const m = add(B.lamps, this.mLamp); g.sig = { mesh: m, defs: B.defs, i, key: '' }; }
@@ -250,6 +251,13 @@ export class World {
   }
 
   lots(c, a, b) {
+    const stn = this.scn.route && c.sgn > 0 ? STATIONS.find(st => st.m >= a && st.m < b) : null;
+    if (stn) { // a estação ocupa o terreno: os lotes ficam antes e depois dela
+      const m = Math.min(Math.max(stn.m, a + 8), b - 8);
+      if (c.bi === 0) { this.lotsSeg(c, a, Math.min(HOME0, m - 9)); if (m - 9 > HOME1) this.lotsSeg(c, HOME1, m - 9); } else this.lotsSeg(c, a, m - 9);
+      if (c.bi === 0 && HOME0 < m - 9) this.home(c, HOME0, HOME1);
+      this.lotsSeg(c, m + 9, b); return;
+    }
     const sp = this.scn.special;
     if (sp && c.sgn > 0 && c.bi === sp.block + (this.spShift || 0)) { this[sp.type](c, a, a + sp.len); c.B.marks.push({ s: a + sp.len / 2, name: this.scn.name }); this.lotsSeg(c, a + sp.len, b); } else if (this.scn.route && c.bi === 0 && c.sgn > 0) { this.lotsSeg(c, a, HOME0); this.home(c, HOME0, HOME1); this.lotsSeg(c, HOME1, b); } else this.lotsSeg(c, a, b);
   }
